@@ -41,3 +41,5 @@ footer{background:var(--navy)}
 
 @media(max-width:850px){.hero:before{background:linear-gradient(90deg,#ffffffb8 0%,#ffffff9c 48%,#ffffff2b 100%)}}
 @media(max-width:560px){.hero:before{background:rgba(255,255,255,.48)}}
+
+.certificate-mark{width:48px;height:48px;display:grid;place-items:center;margin:0 0 16px;border-radius:50%;background:#fff4e8;color:var(--copper)}.certificate-mark svg{width:24px;height:24px}.certificate-card .body{min-height:300px}.certificate-card h3{margin-top:12px}
