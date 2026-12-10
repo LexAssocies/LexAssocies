@@ -17,3 +17,27 @@
 
 .cover-preview img{display:block;width:100%;max-height:220px;object-fit:contain;background:#f8f6f2;margin:12px 0}.cover-image-editor h3{margin-top:0}.cover-image-editor+.field{min-width:0}.cover-image-editor~details{margin-top:16px}
 @media(max-width:560px){.hero:before{background:rgba(255,255,255,.70)}}
+:root{--navy:#087782;--copper:#f58200;--brand-green:#1197a9}
+.btn{background:linear-gradient(100deg,#fe8603,#ed7000)}
+.btn:hover{background:#d96b00}
+.btn.outline{border-color:var(--navy);color:#075b64}
+.btn.outline:hover{background:#eaf5f5}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline-color:var(--brand-green)}
+.hero{background:#f4f1ed;overflow:hidden;isolation:isolate}
+.hero-slides{position:absolute;inset:0;z-index:0}
+.hero-slide{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity .75s ease}
+.hero-slide.active{opacity:1}
+.hero:before{z-index:1}
+.hero .wrap{position:relative;z-index:2}
+.hero-dots{z-index:3}
+.hero-dots button{width:20px;height:4px;border:0;border-radius:0;padding:0;background:#a6a6a6;cursor:pointer}
+.hero-dots button.active,.hero-dots button[aria-pressed=true]{background:var(--copper)}
+.ribbon-grid .copper,.footer-grid a:hover{color:var(--copper)}
+footer{background:var(--navy)}
+#toast{background:var(--navy)}
+@media(max-width:850px){.hero-slide:first-child{background-position:58% center}.hero-slide:nth-child(2){background-position:52% center}.hero-slide:nth-child(3){background-position:62% center}}
+@media(max-width:560px){.hero-slide:first-child{background-position:60% center}.hero-slide:nth-child(2){background-position:50% center}.hero-slide:nth-child(3){background-position:66% center}}
+@media(prefers-reduced-motion:reduce){.hero-slide{transition:none}}
+
+@media(max-width:850px){.hero:before{background:linear-gradient(90deg,#ffffffb8 0%,#ffffff9c 48%,#ffffff2b 100%)}}
+@media(max-width:560px){.hero:before{background:rgba(255,255,255,.48)}}
