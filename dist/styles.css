@@ -53,3 +53,9 @@ footer{background:var(--navy)}
 .footer-logo{width:150px;height:118px;object-fit:contain;background:#fff;padding:5px;margin-bottom:15px}
 @media(max-width:850px){.header-main{height:92px}.logo,.logo img{width:96px}.logo img{height:88px}}
 @media(max-width:560px){.header-main{height:88px}.logo,.logo img{width:90px}.logo img{height:84px}}
+
+/* Keep carousel photography clear and indicators synchronized. */
+.hero:before{background:transparent}
+.hero-content h1,.hero-content h2,.hero-content p{text-shadow:0 1px 10px rgba(255,255,255,.72)}
+.hero-dots{gap:9px}
+.hero-dots button{width:25px;height:5px}
