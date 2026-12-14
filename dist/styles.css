@@ -43,3 +43,13 @@ footer{background:var(--navy)}
 @media(max-width:560px){.hero:before{background:rgba(255,255,255,.48)}}
 
 .certificate-mark{width:48px;height:48px;display:grid;place-items:center;margin:0 0 16px;border-radius:50%;background:#fff4e8;color:var(--copper)}.certificate-mark svg{width:24px;height:24px}.certificate-card .body{min-height:300px}.certificate-card h3{margin-top:12px}
+
+/* Refreshed four-slide hero and supplied LEX ASSOCIÉS brand mark. */
+.hero:before{background:linear-gradient(90deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.08) 32%,transparent 62%)}
+@media(max-width:850px){.hero:before{background:rgba(255,255,255,.16)}}
+@media(max-width:560px){.hero:before{background:rgba(255,255,255,.13)}}
+.hero-slide:nth-child(4){background-position:50% center}
+.header-main{height:96px}.logo{width:132px}.logo img{width:132px;height:90px;object-fit:contain}
+.footer-logo{width:150px;height:118px;object-fit:contain;background:#fff;padding:5px;margin-bottom:15px}
+@media(max-width:850px){.header-main{height:92px}.logo,.logo img{width:96px}.logo img{height:88px}}
+@media(max-width:560px){.header-main{height:88px}.logo,.logo img{width:90px}.logo img{height:84px}}
