@@ -1,13 +1,14 @@
 """Public metadata and crawlable first render; never includes private course modules."""
 import json, re, html
 from pathlib import Path
-from urllib.parse import urlsplit, quote, unquote
+from urllib.parse import urlsplit, quote, unquote, parse_qs
 from datetime import datetime, timezone
 
 ROOT=Path(__file__).parent
 PAGES={
  '/':('Formations juridiques et ressources OHADA','LEX ASSOCIÉS : formations juridiques, bibliothèque, documents pratiques et analyses du droit en Côte d’Ivoire et dans l’espace OHADA.'),
- '/formations':('Formations juridiques','Découvrez les formations juridiques LEX ASSOCIÉS : droit OHADA, contrats, procédures et pratique professionnelle pour étudiants, professionnels et entreprises.'),
+ '/formations':('Nos formations','Découvrez les formations et parcours pratiques proposés par LEX ASSOCIÉS.'),
+ '/certificats':('Nos certificats de pratique juridique','Découvrez les sept certificats de la Masterclass de la pratique juridique LEX ASSOCIÉS.'),
  '/boutique':('Boutique juridique : modèles et documents','Explorez les contrats, actes juridiques, documents d’entreprise et guides pratiques proposés par LEX ASSOCIÉS.'),
  '/bibliotheque':('Bibliothèque juridique','Consultez la bibliothèque LEX ASSOCIÉS : textes juridiques, jurisprudence, ouvrages, fiches de cours et supports pédagogiques.'),
  '/blog':('Blog juridique et analyses du droit','Retrouvez les articles et analyses LEX ASSOCIÉS sur le droit OHADA, les contrats, les procédures, la fiscalité et la pratique juridique.'),
@@ -25,6 +26,7 @@ PAGES={
  '/newsletter':('Newsletter juridique','Choisissez vos sujets et inscrivez-vous à la newsletter de LEX ASSOCIÉS pour suivre les formations et publications du cabinet.'),
  '/galerie':('Galerie des formations','Découvrez les photos des sessions de formation organisées par LEX ASSOCIÉS.')}
 PRIVATE={'administration','compte','connexion','inscription','recuperation','panier','paiement','recherche','juridique'}
+CERTIFICATE_PROGRAMS=json.loads((ROOT/'certificate-programs.json').read_text(encoding='utf-8'))
 KINDS={'formations':'formation','boutique':'document','bibliotheque':'resource','blog':'article','evenements':'event','live':'live','veille':'watch','formateurs':'trainer','abonnements':'plan'}
 def config():return json.loads((ROOT/'seo-config.json').read_text(encoding='utf-8'))
 def enabled(host):
@@ -38,6 +40,10 @@ def metadata(c,route,host):
  parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None
  title,description=PAGES.get(path,('Espace privé','Espace personnel de la plateforme LEX ASSOCIÉS.'))
  indexable=path in PAGES and path not in ('/abonnements','/formateurs','/newsletter')
+ if path=='/certificats' and parsed.query:
+  slug=parse_qs(parsed.query).get('certificat',[''])[0]
+  certificate=next((x for x in CERTIFICATE_PROGRAMS if x.get('id')==slug),None)
+  if certificate:title=certificate['title'];description=certificate['summary'][:180]
  if key=='contenu':
   item=next((i for i in public_items(c) if i['id']==unquote(path.split('/')[-1])),None)
   if item:title=item['title'];description=str(item.get('description') or title)[:180];indexable=not item.get('demo')
@@ -67,6 +73,11 @@ def document(c,route,host):
  content=f'<section class="wrap section"><h1>{e(m["heading"])}</h1><p>{e(m["description"])}</p>'
  if key not in PRIVATE and m['status']==200:
   entries=public_items(c)
+  if path=='/certificats':
+   slug=parse_qs(urlsplit(route).query).get('certificat',[''])[0]
+   certificate=next((x for x in CERTIFICATE_PROGRAMS if x.get('id')==slug),None)
+   if certificate:content+='<h2>Ce que vous allez apprendre</h2><ul>'+''.join('<li>'+e(x)+'</li>' for x in certificate.get('objectives',[]))+'</ul>'
+   else:content+='<div class="grid">'+''.join('<article><h2>'+e(x['title'])+'</h2><p>'+e(x['summary'])+'</p></article>' for x in CERTIFICATE_PROGRAMS)+'</div>'
   if key=='contenu':
    item=next((i for i in entries if i['id']==unquote(path.split('/')[-1])),None)
    if item:

@@ -349,15 +349,24 @@ class App(SimpleHTTPRequestHandler):
      if match:c.execute('DELETE FROM sessions WHERE token=?',(hashlib.sha256(match[1].encode()).hexdigest(),))
      return self.reply({'ok':True},cookie=['lex_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0','lex_supabase=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0','lex_cloud=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0'])
     if path=='/api/formation-registration':
-     itemid=clean(data.get('course_id'),120);row=c.execute("SELECT id,title,kind,status FROM items WHERE id=?",(itemid,)).fetchone()
-     if not row or row['kind']!='formation' or row['status']!='published':raise ValueError('Cette formation n’est plus disponible pour les inscriptions.')
+     itemid=clean(data.get('course_id'),120);course_title=''
+     if itemid.startswith('certificate:'):
+      certificate_id=itemid.split(':',1)[1]
+      certificates=json.loads((ROOT/'certificate-programs.json').read_text(encoding='utf-8'))
+      certificate=next((x for x in certificates if x.get('id')==certificate_id),None)
+      if not certificate:raise ValueError('Ce certificat n’est plus disponible pour les inscriptions.')
+      course_title=certificate['title']
+     else:
+      row=c.execute("SELECT id,title,kind,status FROM items WHERE id=?",(itemid,)).fetchone()
+      if not row or row['kind']!='formation' or row['status']!='published':raise ValueError('Cette formation n’est plus disponible pour les inscriptions.')
+      course_title=row['title']
      name=clean(data.get('name'),160);mail=email(data.get('email'));phone=clean(data.get('phone'),40)
      if not name:raise ValueError('Indiquez votre nom complet.')
      if not re.fullmatch(r'[+0-9(). /-]{6,40}',phone) or len(re.sub(r'\D','',phone))<6:raise ValueError('Indiquez un numéro de téléphone ou WhatsApp valide.')
      if not data.get('consent'):raise ValueError('Votre accord est nécessaire pour être recontacté au sujet de cette formation.')
      contact_method=clean(data.get('contact_method'),20)
      if contact_method not in ('whatsapp','telephone','email'):raise ValueError('Choisissez un moyen de contact valide.')
-     details={'course_id':itemid,'course_title':row['title'],'profession':clean(data.get('profession'),160),'location':clean(data.get('location'),160),'contact_method':contact_method,'message':clean(data.get('message'),1200),'consent':True,'internal_note':''}
+     details={'course_id':itemid,'course_title':course_title,'profession':clean(data.get('profession'),160),'location':clean(data.get('location'),160),'contact_method':contact_method,'message':clean(data.get('message'),1200),'consent':True,'internal_note':''}
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
      if supabase_configured():
