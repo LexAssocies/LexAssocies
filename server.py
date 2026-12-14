@@ -9,7 +9,7 @@ DATA=Path(os.environ.get('LEX_DATA_DIR', '/tmp/lex-associes-data' if os.environ.
 DATA.mkdir(parents=True,exist_ok=True)
 (DATA/'files').mkdir(exist_ok=True)
 PORT=int(os.environ.get('LEX_PORT','4180'))
-RELEASE='20261209-training-registration-1'
+RELEASE='20261214-certificate-management-1'
 from security import STAFF, initialize_security, suspended, audit, get_security, account_action, recover
 from admin_support import initialize_admin, admin_get, admin_post, track_visit, validate_content
 import seo
@@ -354,6 +354,9 @@ class App(SimpleHTTPRequestHandler):
       certificate_id=itemid.split(':',1)[1]
       certificates=json.loads((ROOT/'certificate-programs.json').read_text(encoding='utf-8'))
       certificate=next((x for x in certificates if x.get('id')==certificate_id),None)
+      if not certificate:
+       row=c.execute("SELECT title,payload FROM items WHERE id=? AND kind='certificate' AND status='published'",(certificate_id,)).fetchone()
+       if row:certificate={'title':row['title']}
       if not certificate:raise ValueError('Ce certificat n’est plus disponible pour les inscriptions.')
       course_title=certificate['title']
      else:
@@ -429,7 +432,7 @@ class App(SimpleHTTPRequestHandler):
       return self.reply({'ok':True,'image':'/api/cover/'+name})
      if path=='/api/admin/item':
       p=data.get('item',{});itemid=clean(p.get('id'),120) or secrets.token_hex(10);title=clean(p.get('title'),250);kind=p.get('kind');status=p.get('status','draft')
-      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery'):raise ValueError('Type de contenu invalide.')
+      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery','certificate'):raise ValueError('Type de contenu invalide.')
       if not title:raise ValueError('Un titre est obligatoire.')
       if status not in ('draft','published','archived'):raise ValueError('Statut invalide.')
       existing=c.execute('SELECT payload FROM items WHERE id=?',(itemid,)).fetchone()

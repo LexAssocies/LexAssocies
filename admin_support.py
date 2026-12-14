@@ -22,6 +22,11 @@ def initialize_admin(c,data):
 
 def validate_content(p):
  placements=p.get('placements',[])
+ if p.get('kind')=='certificate':
+  if not str(p.get('summary','')).strip():raise ValueError('Ajoutez une description courte au certificat.')
+  objectives=p.get('objectives',[])
+  if not isinstance(objectives,list) or not objectives or len(objectives)>30 or any(not isinstance(x,str) or not x.strip() for x in objectives):raise ValueError('Ajoutez entre 1 et 30 objectifs valides.')
+  if not str(p.get('image','')).startswith(('/api/cover/','/assets/')):raise ValueError('Ajoutez une affiche valide.')
  if p.get('kind')=='gallery':
   targets=p.get('gallery_targets',[])
   if not isinstance(targets,list) or not targets or len(targets)>2 or any(t not in ('galerie','accueil') for t in targets):raise ValueError('Choisissez où afficher cette photo.')

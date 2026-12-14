@@ -8,7 +8,7 @@ ROOT=Path(__file__).parent
 PAGES={
  '/':('Formations juridiques et ressources OHADA','LEX ASSOCIÉS : formations juridiques, bibliothèque, documents pratiques et analyses du droit en Côte d’Ivoire et dans l’espace OHADA.'),
  '/formations':('Nos formations','Découvrez les formations et parcours pratiques proposés par LEX ASSOCIÉS.'),
- '/certificats':('Nos certificats de pratique juridique','Découvrez les sept certificats de la Masterclass de la pratique juridique LEX ASSOCIÉS.'),
+ '/certificats':('Nos certificats de pratique juridique','Découvrez les certificats de pratique juridique proposés par LEX ASSOCIÉS.'),
  '/boutique':('Boutique juridique : modèles et documents','Explorez les contrats, actes juridiques, documents d’entreprise et guides pratiques proposés par LEX ASSOCIÉS.'),
  '/bibliotheque':('Bibliothèque juridique','Consultez la bibliothèque LEX ASSOCIÉS : textes juridiques, jurisprudence, ouvrages, fiches de cours et supports pédagogiques.'),
  '/blog':('Blog juridique et analyses du droit','Retrouvez les articles et analyses LEX ASSOCIÉS sur le droit OHADA, les contrats, les procédures, la fiscalité et la pratique juridique.'),
@@ -36,13 +36,15 @@ def public_items(c):
  for r in c.execute("SELECT * FROM items WHERE status='published' ORDER BY updated DESC"):
   p=json.loads(r['payload']);p.update(id=r['id'],title=r['title'],kind=r['kind'],category=r['category'],updated=r['updated']);result.append(p)
  return result
+def certificate_programs(c):
+ return CERTIFICATE_PROGRAMS+[i for i in public_items(c) if i.get('kind')=='certificate']
 def metadata(c,route,host):
  parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None
  title,description=PAGES.get(path,('Espace privé','Espace personnel de la plateforme LEX ASSOCIÉS.'))
  indexable=path in PAGES and path not in ('/abonnements','/formateurs','/newsletter')
  if path=='/certificats' and parsed.query:
   slug=parse_qs(parsed.query).get('certificat',[''])[0]
-  certificate=next((x for x in CERTIFICATE_PROGRAMS if x.get('id')==slug),None)
+  certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
   if certificate:title=certificate['title'];description=certificate['summary'][:180]
  if key=='contenu':
   item=next((i for i in public_items(c) if i['id']==unquote(path.split('/')[-1])),None)
@@ -75,9 +77,9 @@ def document(c,route,host):
   entries=public_items(c)
   if path=='/certificats':
    slug=parse_qs(urlsplit(route).query).get('certificat',[''])[0]
-   certificate=next((x for x in CERTIFICATE_PROGRAMS if x.get('id')==slug),None)
+   certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
    if certificate:content+='<h2>Ce que vous allez apprendre</h2><ul>'+''.join('<li>'+e(x)+'</li>' for x in certificate.get('objectives',[]))+'</ul>'
-   else:content+='<div class="grid">'+''.join('<article><h2>'+e(x['title'])+'</h2><p>'+e(x['summary'])+'</p></article>' for x in CERTIFICATE_PROGRAMS)+'</div>'
+   else:content+='<div class="grid">'+''.join('<article><h2>'+e(x['title'])+'</h2><p>'+e(str(x.get('summary') or x.get('description') or ''))+'</p></article>' for x in certificate_programs(c))+'</div>'
   if key=='contenu':
    item=next((i for i in entries if i['id']==unquote(path.split('/')[-1])),None)
    if item:
