@@ -22,7 +22,8 @@ PAGES={
  '/formateurs':('Nos formateurs','Découvrez les formateurs et les domaines de formation présentés par LEX ASSOCIÉS.'),
  '/abonnements':('Abonnements et accès aux ressources','Découvrez les offres d’accès aux formations et ressources juridiques de LEX ASSOCIÉS.'),
  '/faq':('Questions fréquentes','Retrouvez les réponses aux questions sur les formations, les ressources et le fonctionnement de la plateforme LEX ASSOCIÉS.'),
- '/newsletter':('Newsletter juridique','Choisissez vos sujets et inscrivez-vous à la newsletter de LEX ASSOCIÉS pour suivre les formations et publications du cabinet.')}
+ '/newsletter':('Newsletter juridique','Choisissez vos sujets et inscrivez-vous à la newsletter de LEX ASSOCIÉS pour suivre les formations et publications du cabinet.'),
+ '/galerie':('Galerie des formations','Découvrez les photos des sessions de formation organisées par LEX ASSOCIÉS.')}
 PRIVATE={'administration','compte','connexion','inscription','recuperation','panier','paiement','recherche','juridique'}
 KINDS={'formations':'formation','boutique':'document','bibliotheque':'resource','blog':'article','evenements':'event','live':'live','veille':'watch','formateurs':'trainer','abonnements':'plan'}
 def config():return json.loads((ROOT/'seo-config.json').read_text(encoding='utf-8'))

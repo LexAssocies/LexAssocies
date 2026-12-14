@@ -420,7 +420,7 @@ class App(SimpleHTTPRequestHandler):
       return self.reply({'ok':True,'image':'/api/cover/'+name})
      if path=='/api/admin/item':
       p=data.get('item',{});itemid=clean(p.get('id'),120) or secrets.token_hex(10);title=clean(p.get('title'),250);kind=p.get('kind');status=p.get('status','draft')
-      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch'):raise ValueError('Type de contenu invalide.')
+      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery'):raise ValueError('Type de contenu invalide.')
       if not title:raise ValueError('Un titre est obligatoire.')
       if status not in ('draft','published','archived'):raise ValueError('Statut invalide.')
       existing=c.execute('SELECT payload FROM items WHERE id=?',(itemid,)).fetchone()

@@ -22,6 +22,10 @@ def initialize_admin(c,data):
 
 def validate_content(p):
  placements=p.get('placements',[])
+ if p.get('kind')=='gallery':
+  targets=p.get('gallery_targets',[])
+  if not isinstance(targets,list) or not targets or len(targets)>2 or any(t not in ('galerie','accueil') for t in targets):raise ValueError('Choisissez où afficher cette photo.')
+  if not str(p.get('image','')).startswith('/api/cover/'):raise ValueError('Ajoutez une photo valide.')
  if not isinstance(placements,list) or len(placements)>100:raise ValueError('Rubriques invalides.')
  for entry in placements:
   if not isinstance(entry,dict) or entry.get('section') not in SECTIONS or entry.get('category') not in TAXONOMY[entry['section']]:raise ValueError('Choisissez une rubrique existante pour chaque page.')
@@ -66,7 +70,7 @@ def admin_post(c,path,data,uid,now):
 def public_page(value):
  value=str(value or '')[:300].split('?')[0]
  if not re.fullmatch(r'/[a-z0-9/_%.-]*',value,re.I):return None
- if value=='/' or value.split('/')[1] in (*SECTIONS,'evenements','apropos','contact','contenu','domaine','live','veille','formateurs','abonnements','faq','newsletter','recherche'):return value
+ if value=='/' or value.split('/')[1] in (*SECTIONS,'evenements','apropos','contact','contenu','domaine','live','veille','formateurs','abonnements','faq','newsletter','recherche','galerie'):return value
  return None
 
 def track_visit(c,data,now,user,headers):
