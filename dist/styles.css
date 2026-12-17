@@ -219,3 +219,7 @@ footer{background:var(--navy)}
 }
 .programme a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){.masterclass .btn{display:none}}
+
+@media (min-width: 1025px){
+  .hero-slide:nth-child(2){background-position:50% -6.5vw}
+}
