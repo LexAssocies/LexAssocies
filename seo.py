@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 ROOT=Path(__file__).parent
 PAGES={
- '/':('Formations juridiques et ressources OHADA','LEX ASSOCIÉS : formations juridiques, bibliothèque, documents pratiques et analyses du droit en Côte d’Ivoire et dans l’espace OHADA.'),
+ '/':('Formations juridiques à Abidjan et en ligne – Droit OHADA','LEX ASSOCIÉS : formations juridiques, bibliothèque, documents pratiques et analyses du droit en Côte d’Ivoire et dans l’espace OHADA.'),
  '/formations':('Nos formations','Découvrez les formations et parcours pratiques proposés par LEX ASSOCIÉS.'),
  '/certificats':('Nos certificats de pratique juridique','Découvrez les certificats de pratique juridique proposés par LEX ASSOCIÉS.'),
  '/boutique':('Boutique juridique : modèles et documents','Explorez les contrats, actes juridiques, documents d’entreprise et guides pratiques proposés par LEX ASSOCIÉS.'),
@@ -41,7 +41,7 @@ def certificate_programs(c):
 def metadata(c,route,host):
  parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None
  title,description=PAGES.get(path,('Espace privé','Espace personnel de la plateforme LEX ASSOCIÉS.'))
- indexable=path in PAGES and path not in ('/abonnements','/formateurs','/newsletter')
+ indexable=path in PAGES and path not in ('/abonnements','/newsletter')
  if path=='/certificats' and parsed.query:
   slug=parse_qs(parsed.query).get('certificat',[''])[0]
   certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
@@ -99,7 +99,7 @@ def sitemap(c,host):
  if enabled(host):
   base=config()['public_url'].rstrip('/')
   urls=[base+p for p in PAGES if 'noindex' not in metadata(c,p,host)['robots']]
-  urls += [base+'/contenu/'+quote(i['id'],safe='') for i in public_items(c) if not i.get('demo')]
+  urls += [base+'/contenu/'+quote(i['id'],safe='') for i in public_items(c) if not i.get('demo') and i['kind'] in KINDS.values()]
  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc></url>' for u in urls)+'</urlset>'
 def robots(host):
  if not enabled(host):return 'User-agent: *\nDisallow: /\n'
