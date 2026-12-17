@@ -22,6 +22,8 @@ def initialize_admin(c,data):
 
 def validate_content(p):
  placements=p.get('placements',[])
+ if p.get('kind')=='resource' and p.get('category') not in TAXONOMY['bibliotheque']:
+  raise ValueError('Choisissez une catégorie pour cet ouvrage.')
  if p.get('kind')=='certificate':
   if not str(p.get('summary','')).strip():raise ValueError('Ajoutez une description courte au certificat.')
   objectives=p.get('objectives',[])
