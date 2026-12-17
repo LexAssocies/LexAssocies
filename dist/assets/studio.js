@@ -9,9 +9,13 @@ function applyBrand(){
 }
 function contactInfo(){
  const s=siteInfo();
- return [s.phone,s.second].filter(Boolean).map(x=>`<a href="tel:${x.replace(/[^+0-9]/g,'')}">${esc(x)}</a>`).join('<br>')+
- (s.whatsapp?`<br><a href="https://wa.me/${s.whatsapp.replace(/\D/g,'')}">WhatsApp</a>`:'')+
- `</p><p><strong>E-mail</strong><br><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`+
+ const wa=s.second||s.whatsapp;
+ const digits=(wa||'').replace(/\D/g,'');
+ const handset='<path d="M6 3H4a2 2 0 0 0-2 2c.8 9 8 16.2 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2-2-5Z"/>';
+ const icon=chat=>`<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${chat?'#128647':'#066b76'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${chat?`<path d="M3.4 17.2A10 10 0 1 1 7 20.6L2 22Z"/><g transform="translate(5.4 5.1) scale(.56)" fill="#128647">${handset}</g>`:handset}</svg>`;
+ return `<p><a style="display:inline-flex;align-items:center;gap:12px" href="tel:${s.phone.replace(/[^+0-9]/g,'')}">${icon(false)}<span><strong>Téléphone</strong><br>${esc(s.phone)}</span></a></p>`+
+ (digits?`<p><a style="display:inline-flex;align-items:center;gap:12px" href="https://wa.me/${digits.length===10?'225'+digits:digits}" target="_blank" rel="noopener noreferrer">${icon(true)}<span><strong>WhatsApp</strong><br>${esc(wa)}</span></a></p>`:'')+
+ `<p><strong>E-mail</strong><br><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`+
  (s.address?`<p><strong>Adresse</strong><br>${esc(s.address)}</p>`:'')+
  ['facebook','linkedin','instagram'].filter(k=>/^https:\/\//.test(s[k])).map(k=>`<a href="${esc(s[k])}" target="_blank" rel="noopener">${k}</a> `).join('');
 }
@@ -93,7 +97,7 @@ function studioForm(box,title,html,save,after){
 }
 function settingsPanel(box,d){
  const s=siteInfo();
- studioForm(box,'Paramètres du site',`<h3>Coordonnées publiques</h3><div class="studio-pair">${studioInput('Téléphone','phone',s.phone,'tel','required')}${studioInput('Second téléphone','second',s.second,'tel')}${studioInput('WhatsApp avec indicatif','whatsapp',s.whatsapp,'tel')}${studioInput('E-mail public','email',s.email,'email','required')}</div>${studioInput('Adresse','address',s.address)}
+ studioForm(box,'Paramètres du site',`<h3>Coordonnées publiques</h3><div class="studio-pair">${studioInput('Téléphone','phone',s.phone,'tel','required')}${studioInput('WhatsApp avec indicatif','second',s.second||s.whatsapp,'tel','required')}${studioInput('E-mail public','email',s.email,'email','required')}</div>${studioInput('Adresse','address',s.address)}
  <div class="studio-pair">${['Facebook','LinkedIn','Instagram'].map(k=>studioInput(k,k.toLowerCase(),s[k.toLowerCase()],'url','pattern="https://.+"')).join('')}</div>
  <h3>Identité visuelle</h3><div class="studio-pair">${studioFile('Logo','logo')}${studioFile('Favicon carré','favicon')}</div>
  <h3>Notifications privées</h3>${studioInput('Destinataire des demandes de contact','recipient',d.notification,'email','required')}`,async({recipient,...v},report)=>{
