@@ -3,13 +3,14 @@ import base64, hashlib, hmac, json, mimetypes, os, re, secrets, sqlite3, time, u
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
+from urllib.request import Request, urlopen
 
 ROOT=Path(__file__).resolve().parent
 DATA=Path(os.environ.get('LEX_DATA_DIR', '/tmp/lex-associes-data' if os.environ.get('VERCEL') else ROOT/'data'))
 DATA.mkdir(parents=True,exist_ok=True)
 (DATA/'files').mkdir(exist_ok=True)
 PORT=int(os.environ.get('LEX_PORT','4180'))
-RELEASE='20261214-certificate-management-1'
+RELEASE='20261217-contact-email-1'
 from security import STAFF, initialize_security, suspended, audit, get_security, account_action, recover
 from admin_support import initialize_admin, admin_get, admin_post, track_visit, validate_content
 import seo
@@ -89,6 +90,18 @@ def email(value):
  value=clean(value,254).lower()
  if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',value):raise ValueError('Adresse e-mail invalide.')
  return value
+def notify_contact(name,address,phone,subject,body):
+ api_key=os.environ.get('RESEND_API_KEY','').strip()
+ sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
+ recipient=os.environ.get('CONTACT_NOTIFICATION_EMAIL','lexassocies7@gmail.com').strip()
+ if not api_key or not sender or not recipient:return False
+ lines=['Nouveau message reçu depuis le formulaire de contact LEX ASSOCIÉS.','',f'Nom : {name}',f'E-mail : {address or "Non renseigné"}',f'Téléphone : {phone or "Non renseigné"}',f'Objet : {subject or "Sans objet"}','','Message :',body]
+ message={'from':sender,'to':[recipient],'subject':'Nouveau message — site LEX ASSOCIÉS','text':'\n'.join(lines)}
+ if address:message['reply_to']=address
+ request=Request('https://api.resend.com/emails',data=json.dumps(message).encode('utf-8'),headers={'Authorization':f'Bearer {api_key}','Content-Type':'application/json'},method='POST')
+ try:
+  with urlopen(request,timeout=8) as response:return 200<=response.status<300
+ except Exception:return False
 class App(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT/'dist'),**kwargs)
  def log_message(self,*args):pass
@@ -384,7 +397,8 @@ class App(SimpleHTTPRequestHandler):
      if supabase_configured():
       try: supabase_request('/rest/v1/messages','POST',{'name':name,'email':mail,'phone':phone,'subject':subject,'body':body},None)
       except Exception: pass
-     return self.reply({'ok':True,'message':'Votre demande est enregistrée et consultable par le cabinet dans son administration.'})
+     notified=notify_contact(name,mail,phone,subject,body)
+     return self.reply({'ok':True,'email_sent':notified,'message':'Votre demande est enregistrée et consultable par le cabinet dans son administration.'})
     if path=='/api/newsletter':
      if not data.get('consent'):raise ValueError('Votre accord est nécessaire pour vous inscrire.')
      mail=email(data.get('email')); name=clean(data.get('name'),160); interests=json.dumps(data.get('interests',[]))
