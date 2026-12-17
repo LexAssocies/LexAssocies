@@ -15,7 +15,7 @@ function contactInfo(){
  const icon=chat=>`<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${chat?'#128647':'#066b76'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${chat?`<path d="M3.4 17.2A10 10 0 1 1 7 20.6L2 22Z"/><g transform="translate(5.4 5.1) scale(.56)" fill="#128647">${handset}</g>`:handset}</svg>`;
  return `<p><a style="display:inline-flex;align-items:center;gap:12px" href="tel:${s.phone.replace(/[^+0-9]/g,'')}">${icon(false)}<span><strong>Téléphone</strong><br>${esc(s.phone)}</span></a></p>`+
  (digits?`<p><a style="display:inline-flex;align-items:center;gap:12px" href="https://wa.me/${digits.length===10?'225'+digits:digits}" target="_blank" rel="noopener noreferrer">${icon(true)}<span><strong>WhatsApp</strong><br>${esc(wa)}</span></a></p>`:'')+
- `<p><strong>E-mail</strong><br><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`+
+ `<p><a style="display:inline-flex;align-items:center;gap:12px;max-width:100%;overflow-wrap:anywhere" href="mailto:${esc(s.email)}"><svg aria-hidden="true" width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="none" stroke="#066b76" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg><span><strong>E-mail</strong><br>${esc(s.email)}</span></a></p>`+
  (s.address?`<p><strong>Adresse</strong><br>${esc(s.address)}</p>`:'')+
  ['facebook','linkedin','instagram'].filter(k=>/^https:\/\//.test(s[k])).map(k=>`<a href="${esc(s[k])}" target="_blank" rel="noopener">${k}</a> `).join('');
 }
