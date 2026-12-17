@@ -275,3 +275,10 @@ footer{background:var(--navy)}
 .lex-intro li{margin:.18em 0;padding:0}
 .lex-intro .actions{margin-top:1.5em;font-family:Poppins,sans-serif}
 @media(max-width:560px){.lex-intro.wrap{width:90%;padding-inline:0;line-height:1.43}}
+
+.library-search{max-width:850px;margin:0 auto 18px;display:flex;align-items:center;gap:10px;border:1px solid #abc7ca;border-radius:8px;background:white;padding:0 14px;color:#066b76}
+.library-search:focus-within{outline:2px solid #066b76}
+.library-search input{flex:1;width:0;min-width:0;font-size:16px;padding:13px 0;border:0;outline:none;background:transparent}
+.library-search button{background:none;border:0;color:inherit;font-weight:600;padding:10px 0}
+.library-search input::-webkit-search-cancel-button{display:none}
+.library-count:not(:empty){text-align:center;margin:0 auto 22px;color:#075b64;font-weight:500}

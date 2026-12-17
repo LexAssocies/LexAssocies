@@ -283,12 +283,42 @@ function catalog(key,params){
  const types=categories.bibliotheque;
  const selected=params.get('categorie');
  const current=types.includes(selected)?selected:types[0];
- const books=state.items.filter(i=>i.kind==='resource'&&!i.demo&&i.category===current);
- if(current==='Textes ivoiriens')books.push(...ivoireBooks);
- if(current==='OHADA')books.push(...ohadaBooks);
- const links=types.map(t=>`<a href="#/bibliotheque?categorie=${enc(t)}" ${t===current?'aria-current="page"':''}>${esc(t)}</a>`).join('');
- main.innerHTML=banner('Bibliothèque')+`<section class="section wrap"><nav class="library-types" aria-label="Catégories de la bibliothèque">${links}</nav>
- ${books.length?`<div class="law-shelf">${books.map(libraryBook).join('')}</div>`:empty('Les premiers ouvrages seront bientôt mis en ligne.','Revenez bientôt pour découvrir les ressources de notre bibliothèque.')}</section>`;
+
+ const catalog=types.flatMap(category=>{
+   const entries=state.items.filter(i=>i.kind==='resource'&&!i.demo&&i.category===category);
+   if(category==='Textes ivoiriens')entries.push(...ivoireBooks);if(category==='OHADA')entries.push(...ohadaBooks);
+   return entries.map(book=>({...book,category}));
+ });
+ const normalize=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const index=catalog.map(book=>normalize([book.title,book.category,book.year,book.description,book.summary,book.keywords].join(' ')));
+ const links=types.map(t=>`<a href="#/bibliotheque?categorie=${enc(t)}">${esc(t)}</a>`).join('');
+ main.innerHTML=banner('Bibliothèque')+`<section class="section wrap">
+ <div role="search" class="library-search">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+ <input type="search" aria-label="Rechercher dans toutes les catégories" placeholder="Rechercher un ouvrage" autocomplete="off">
+ <button type="button" hidden>Effacer</button></div>
+ <nav class="library-types" aria-label="Catégories de la bibliothèque">${links}</nav>
+ <div class="library-count" role="status"></div><div class="library-results"></div></section>`;
+ const field=main.querySelector('.library-search input');
+ const clear=main.querySelector('.library-search button');
+ const tabs=main.querySelectorAll('.library-types a');
+ function refresh(){
+   const query=normalize(field.value);
+   const terms=query.split(' ');
+   const books=catalog.filter((book,i)=>query?terms.every(term=>index[i].includes(term)):book.category===current);
+   clear.hidden=!field.value;
+   tabs.forEach((a,i)=>{
+     if(!query&&types[i]===current)a.setAttribute('aria-current','page');
+     else a.removeAttribute('aria-current');
+   });
+   main.querySelector('.library-count').textContent=!query?'':books.length?
+     `${books.length} résultat${books.length>1?'s':''} · Toutes catégories`:'Aucun ouvrage trouvé. Essayez un autre mot-clé.';
+   main.querySelector('.library-results').innerHTML=books.length?`<div class="law-shelf">${books.map(libraryBook).join('')}</div>`:query?'':empty('Les premiers ouvrages seront bientôt mis en ligne.','Revenez bientôt pour découvrir les ressources de notre bibliothèque.');
+ }
+ field.addEventListener('input',refresh);
+ clear.onclick=()=>{field.value='';refresh();field.focus()};
+ tabs.forEach(a=>a.addEventListener('click',()=>{field.value='';refresh()}));
+ refresh();
  return;
  }
  const kind={formations:'formation',boutique:'document',bibliotheque:'resource',blog:'article',evenements:'event',live:'live',veille:'watch',formateurs:'trainer'}[key];const category=params.get('categorie')||'';const name=labels[key]||{live:'LEX ASSOCIÉS LIVE',veille:'Veille juridique',formateurs:'Nos formateurs'}[key];if(key==='formations'&&category==='Domaines de formation')return domainPage();if(key==='formations'&&category==='Parcours professionnels')return pathPage();if(key==='formations'&&['Classes virtuelles','Webinaires','Masterclass'].includes(category)){catalog('evenements',params);main.insertAdjacentHTML('afterbegin',`<div class="wrap">${rubriques('formations',category)}</div>`);return;}
