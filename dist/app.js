@@ -85,6 +85,64 @@ function home(){const homeCertificatePrograms=[...certificatePrograms.filter(x=>
 
 <section class="section audiences"><div class="wrap two-col"><div><div class="eyebrow">À QUI NOUS NOUS ADRESSONS</div><h2>Des formations conçues pour votre insertion et votre performance</h2><p>Apprendre, se former et accéder aux outils qui accompagnent votre parcours.</p>${button('Contacter l’équipe','#/contact','outline')}</div><div class="audience-rows">${[['Étudiants','Formations pratiques en vue de l’obtention du premier stage','etudiants'],['Professionnels','Des techniques juridiques pratiques en vue de l’amélioration des performances','professionnels'],['Entreprises/cabinets','Formation des équipes, conformité et prévention des risques.','entreprises']].map(([t,p,r])=>`<a class="audience-row" href="#/${r}"><span class="icon">${icon('users')}</span><div><h3>${t}</h3><p>${p}</p></div></a>`).join('')}</div></div></section>
 <section class="section pale home-gallery"><div class="wrap">${title('','Galerie','Quelques images de nos sessions de formation.')}${galleryCards('accueil')}<div class="center">${button('Voir toute la galerie','#/galerie','outline')}</div></div></section><section class="cta"><div class="wrap"><div><h2>Un projet de formation ou un besoin juridique ?</h2><p>Notre équipe est à votre écoute pour vous accompagner.</p></div>${button('Choisir une formation','#/formations')}</div></section>`;mountHeroCarousel();}
+const ivoireBooks=[
+ {
+  "title": "Loi n° 2015-532 du 20 juillet 2015 portant Code du travail",
+  "year": 2015,
+  "pages": 40,
+  "image": "/assets/ivoire/5.webp",
+  "pdf": "/assets/ivoire/5.pdf"
+ },
+ {
+  "title": "Code du travail – Édition 2021 avec textes réglementaires et convention collective",
+  "year": 2021,
+  "pages": 519,
+  "image": "/assets/ivoire/3.webp",
+  "pdf": "/assets/ivoire/3.pdf"
+ },
+ {
+  "title": "Ordonnance n° 2021-902 du 22 décembre 2021 modifiant le Code du travail",
+  "year": 2021,
+  "pages": 3,
+  "image": "/assets/ivoire/2.webp",
+  "pdf": "/assets/ivoire/2.pdf"
+ },
+ {
+  "title": "Décret n° 2022-31 du 12 janvier 2022 fixant les modalités de mise en œuvre du télétravail",
+  "year": 2022,
+  "pages": 3,
+  "image": "/assets/ivoire/4.webp",
+  "pdf": "/assets/ivoire/4.pdf"
+ },
+ {
+  "title": "Décret n° 2020-956 relatif au devoir d’alerte et au droit de retrait en cas de danger grave et imminent",
+  "year": 2020,
+  "pages": 2,
+  "image": "/assets/ivoire/6.webp",
+  "pdf": "/assets/ivoire/6.pdf"
+ },
+ {
+  "title": "Convention collective interprofessionnelle de Côte d’Ivoire du 19 juillet 1977",
+  "year": 1977,
+  "pages": 32,
+  "image": "/assets/ivoire/7.webp",
+  "pdf": "/assets/ivoire/7.pdf"
+ },
+ {
+  "title": "Loi n° 2020-624 du 14 août 2020 instituant le Code de l’urbanisme et du domaine foncier urbain",
+  "year": 2020,
+  "pages": 16,
+  "image": "/assets/ivoire/0.webp",
+  "pdf": "/assets/ivoire/0.pdf"
+ },
+ {
+  "title": "Loi n° 96-791 du 29 août 1996 relative aux sociétés civiles professionnelles",
+  "year": 1996,
+  "pages": 3,
+  "image": "/assets/ivoire/1.webp",
+  "pdf": "/assets/ivoire/1.pdf"
+ }
+];
 const ohadaBooks=[
  {
   "title": "Traité portant révision du traité relatif à l’harmonisation du droit des affaires en Afrique",
@@ -207,7 +265,7 @@ const ohadaBooks=[
  }
 ];
 function libraryBook(book){
- if(!/^\/(assets\/ohada\/\d+\.pdf|api\/file\/[a-f0-9]{40})$/.test(book.pdf))return card(book);
+ if(!/^\/(assets\/(?:ohada|ivoire)\/\d+\.pdf|api\/file\/[a-f0-9]{40})$/.test(book.pdf))return card(book);
  const url=book.pdf;
  const meta=[book.year,book.pages&&book.pages+' pages','PDF'].filter(Boolean).join(' · ');
  return `<article class="law-book">
@@ -226,6 +284,7 @@ function catalog(key,params){
  const selected=params.get('categorie');
  const current=types.includes(selected)?selected:types[0];
  const books=state.items.filter(i=>i.kind==='resource'&&!i.demo&&i.category===current);
+ if(current==='Textes ivoiriens')books.push(...ivoireBooks);
  if(current==='OHADA')books.push(...ohadaBooks);
  const links=types.map(t=>`<a href="#/bibliotheque?categorie=${enc(t)}" ${t===current?'aria-current="page"':''}>${esc(t)}</a>`).join('');
  main.innerHTML=banner('Bibliothèque')+`<section class="section wrap"><nav class="library-types" aria-label="Catégories de la bibliothèque">${links}</nav>
