@@ -11,7 +11,7 @@ DATA=Path(os.environ.get('LEX_DATA_DIR', '/tmp/lex-associes-data' if os.environ.
 DATA.mkdir(parents=True,exist_ok=True)
 (DATA/'files').mkdir(exist_ok=True)
 PORT=int(os.environ.get('LEX_PORT','4180'))
-RELEASE='20261217-contact-email-diagnostic-1'
+RELEASE='20261217-contact-email-2'
 from security import STAFF, initialize_security, suspended, audit, get_security, account_action, recover
 from admin_support import initialize_admin, admin_get, admin_post, track_visit, validate_content
 import seo
@@ -101,7 +101,7 @@ def notify_contact(name,address,phone,subject,body):
  lines=['Nouveau message reçu depuis le formulaire de contact LEX ASSOCIÉS.','',f'Nom : {name}',f'E-mail : {address or "Non renseigné"}',f'Téléphone : {phone or "Non renseigné"}',f'Objet : {subject or "Sans objet"}','','Message :',body]
  message={'from':sender,'to':[recipient],'subject':'Nouveau message — site LEX ASSOCIÉS','text':'\n'.join(lines)}
  if address:message['reply_to']=address
- request=Request('https://api.resend.com/emails',data=json.dumps(message).encode('utf-8'),headers={'Authorization':f'Bearer {api_key}','Content-Type':'application/json'},method='POST')
+ request=Request('https://api.resend.com/emails',data=json.dumps(message).encode('utf-8'),headers={'User-Agent':'LexAssocies/1.0','Authorization':f'Bearer {api_key}','Content-Type':'application/json'},method='POST')
  try:
   with urlopen(request,timeout=8) as response:
    if 200<=response.status<300:return True,'sent'
