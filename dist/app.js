@@ -85,6 +85,138 @@ function home(){const homeCertificatePrograms=[...certificatePrograms.filter(x=>
 
 <section class="section audiences"><div class="wrap two-col"><div><div class="eyebrow">À QUI NOUS NOUS ADRESSONS</div><h2>Des formations conçues pour votre insertion et votre performance</h2><p>Apprendre, se former et accéder aux outils qui accompagnent votre parcours.</p>${button('Contacter l’équipe','#/contact','outline')}</div><div class="audience-rows">${[['Étudiants','Formations pratiques en vue de l’obtention du premier stage','etudiants'],['Professionnels','Des techniques juridiques pratiques en vue de l’amélioration des performances','professionnels'],['Entreprises/cabinets','Formation des équipes, conformité et prévention des risques.','entreprises']].map(([t,p,r])=>`<a class="audience-row" href="#/${r}"><span class="icon">${icon('users')}</span><div><h3>${t}</h3><p>${p}</p></div></a>`).join('')}</div></div></section>
 <section class="section pale home-gallery"><div class="wrap">${title('','Galerie','Quelques images de nos sessions de formation.')}${galleryCards('accueil')}<div class="center">${button('Voir toute la galerie','#/galerie','outline')}</div></div></section><section class="cta"><div class="wrap"><div><h2>Un projet de formation ou un besoin juridique ?</h2><p>Notre équipe est à votre écoute pour vous accompagner.</p></div>${button('Choisir une formation','#/formations')}</div></section>`;mountHeroCarousel();}
+const ohadaBooks=[
+ {
+  "title": "Traité portant révision du traité relatif à l’harmonisation du droit des affaires en Afrique",
+  "year": "2008",
+  "pages": 8,
+  "image": "/assets/ohada/18.webp",
+  "pdf": "/assets/ohada/18.pdf"
+ },
+ {
+  "title": "Traité relatif à l’harmonisation du droit des affaires en Afrique",
+  "year": "1993",
+  "pages": 12,
+  "image": "/assets/ohada/17.webp",
+  "pdf": "/assets/ohada/17.pdf"
+ },
+ {
+  "title": "Acte uniforme portant organisation des procédures simplifiées de recouvrement et des voies d’exécution",
+  "year": "2023",
+  "pages": 122,
+  "image": "/assets/ohada/7.webp",
+  "pdf": "/assets/ohada/7.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif au système comptable des entités à but non lucratif",
+  "year": "JO 2023",
+  "pages": 438,
+  "image": "/assets/ohada/11.webp",
+  "pdf": "/assets/ohada/11.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif au droit de l’arbitrage",
+  "year": "2017",
+  "pages": 13,
+  "image": "/assets/ohada/0.webp",
+  "pdf": "/assets/ohada/0.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif à la médiation",
+  "year": "2017",
+  "pages": 9,
+  "image": "/assets/ohada/5.webp",
+  "pdf": "/assets/ohada/5.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif au droit comptable et à l’information financière",
+  "year": "2017",
+  "pages": 40,
+  "image": "/assets/ohada/3.webp",
+  "pdf": "/assets/ohada/3.pdf"
+ },
+ {
+  "title": "Règlement d’arbitrage de la Cour commune de justice et d’arbitrage",
+  "year": "2017",
+  "pages": 22,
+  "image": "/assets/ohada/8.webp",
+  "pdf": "/assets/ohada/8.pdf"
+ },
+ {
+  "title": "Acte uniforme portant organisation des procédures collectives d’apurement du passif",
+  "year": "2015",
+  "pages": 122,
+  "image": "/assets/ohada/6.webp",
+  "pdf": "/assets/ohada/6.pdf"
+ },
+ {
+  "title": "Acte uniforme révisé relatif au droit des sociétés commerciales et du groupement d’intérêt économique",
+  "year": "2014",
+  "pages": 217,
+  "image": "/assets/ohada/4.webp",
+  "pdf": "/assets/ohada/4.pdf"
+ },
+ {
+  "title": "Règlement n° 01/2014/CM/OHADA modifiant et complétant le règlement de procédure de la CCJA",
+  "year": "2014",
+  "pages": 9,
+  "image": "/assets/ohada/10.webp",
+  "pdf": "/assets/ohada/10.pdf"
+ },
+ {
+  "title": "Acte uniforme révisé portant sur le droit commercial général",
+  "year": "2010",
+  "pages": 67,
+  "image": "/assets/ohada/2.webp",
+  "pdf": "/assets/ohada/2.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif au droit des sociétés coopératives",
+  "year": "2010",
+  "pages": 79,
+  "image": "/assets/ohada/13.webp",
+  "pdf": "/assets/ohada/13.pdf"
+ },
+ {
+  "title": "Acte uniforme révisé portant organisation des sûretés",
+  "year": "2010",
+  "pages": 45,
+  "image": "/assets/ohada/14.webp",
+  "pdf": "/assets/ohada/14.pdf"
+ },
+ {
+  "title": "Acte uniforme relatif aux contrats de transport de marchandises par route",
+  "year": "2003",
+  "pages": 14,
+  "image": "/assets/ohada/1.webp",
+  "pdf": "/assets/ohada/1.pdf"
+ },
+ {
+  "title": "Acte uniforme portant organisation des procédures simplifiées de recouvrement et des voies d’exécution",
+  "year": "1998",
+  "pages": 43,
+  "image": "/assets/ohada/15.webp",
+  "pdf": "/assets/ohada/15.pdf"
+ },
+ {
+  "title": "Règlement de procédure de la Cour commune de justice et d’arbitrage",
+  "year": "1996",
+  "pages": 15,
+  "image": "/assets/ohada/9.webp",
+  "pdf": "/assets/ohada/9.pdf"
+ }
+];
+function libraryBook(book){
+ if(!/^\/(assets\/ohada\/\d+\.pdf|api\/file\/[a-f0-9]{40})$/.test(book.pdf))return card(book);
+ const url=book.pdf;
+ const meta=[book.year,book.pages&&book.pages+' pages','PDF'].filter(Boolean).join(' · ');
+ return `<article class="law-book">
+ <a href="${esc(url)}" target="_blank" rel="noopener" aria-label="Consulter ${esc(book.title)}">
+ <img loading="lazy" src="${safeUrl(book.image)}" alt=""></a>
+ <div><small>${esc(meta)}</small><h3>${esc(book.title)}</h3>
+ <footer><a href="${esc(url)}" target="_blank" rel="noopener">Consulter</a>
+ <a href="${esc(url)}" download="${esc(book.title.slice(0,110))}-${book.year||'PDF'}.pdf">Télécharger</a></footer></div></article>`;
+}
 function catalog(key,params){
  if(key==='formations'&&!params.toString()){
  main.innerHTML=banner('Nos formations')+'<section class="section pale"><div class="wrap">'+title('','Nos domaines de formation')+fieldsGrid(trainingFields())+'</div></section>';return;
@@ -94,9 +226,10 @@ function catalog(key,params){
  const selected=params.get('categorie');
  const current=types.includes(selected)?selected:types[0];
  const books=state.items.filter(i=>i.kind==='resource'&&!i.demo&&i.category===current);
+ if(current==='OHADA')books.push(...ohadaBooks);
  const links=types.map(t=>`<a href="#/bibliotheque?categorie=${enc(t)}" ${t===current?'aria-current="page"':''}>${esc(t)}</a>`).join('');
  main.innerHTML=banner('Bibliothèque')+`<section class="section wrap"><nav class="library-types" aria-label="Catégories de la bibliothèque">${links}</nav>
- ${books.length?`<div class="grid">${books.map(card).join('')}</div>`:empty('Les premiers ouvrages seront bientôt mis en ligne.','Revenez bientôt pour découvrir les ressources de notre bibliothèque.')}</section>`;
+ ${books.length?`<div class="law-shelf">${books.map(libraryBook).join('')}</div>`:empty('Les premiers ouvrages seront bientôt mis en ligne.','Revenez bientôt pour découvrir les ressources de notre bibliothèque.')}</section>`;
  return;
  }
  const kind={formations:'formation',boutique:'document',bibliotheque:'resource',blog:'article',evenements:'event',live:'live',veille:'watch',formateurs:'trainer'}[key];const category=params.get('categorie')||'';const name=labels[key]||{live:'LEX ASSOCIÉS LIVE',veille:'Veille juridique',formateurs:'Nos formateurs'}[key];if(key==='formations'&&category==='Domaines de formation')return domainPage();if(key==='formations'&&category==='Parcours professionnels')return pathPage();if(key==='formations'&&['Classes virtuelles','Webinaires','Masterclass'].includes(category)){catalog('evenements',params);main.insertAdjacentHTML('afterbegin',`<div class="wrap">${rubriques('formations',category)}</div>`);return;}

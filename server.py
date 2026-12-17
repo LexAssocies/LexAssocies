@@ -63,8 +63,24 @@ def initialize():
    for item in json.loads((ROOT/'seed.json').read_text(encoding='utf-8')):
     c.execute('INSERT INTO items VALUES(?,?,?,?,?,?,?)',(item['id'],item['kind'],item['title'],item.get('category',''),item.get('status','published'),json.dumps(item,ensure_ascii=False),time.time()))
 
+def pdf_preview(raw):
+ import pypdfium2 as pdfium
+ from io import BytesIO
+ with pdfium.PdfDocument(raw) as doc:
+  page=doc[0]
+  scale=680/max(page.get_size())
+  image=page.render(scale=scale).to_pil()
+  buf=BytesIO()
+  image.convert('RGB').save(buf,'JPEG',quality=90)
+  return buf.getvalue(),len(doc)
+
 def pack(row,full=False):
  p=json.loads(row['payload']);p.update(id=row['id'],kind=row['kind'],title=row['title'],category=row['category'],status=row['status'],updated=row['updated'])
+ if row['kind']=='resource':
+  p.pop('pdf',None)
+  if not full and p.get('price')==0:
+   f=next((a for a in p.get('_attachments',[]) if a.get('preview')),None)
+   if f:p.update(pdf='/api/file/'+f['id'],image=p.get('image') or f['preview'],pages=f.get('pages'))
  for key in ('_attachments','_supabase_id','_local_id'):p.pop(key,None)
  if not full:
   for m in p.get('modules',[]):
@@ -297,14 +313,18 @@ class App(SimpleHTTPRequestHandler):
      messages=[dict(r) for r in c.execute("SELECT * FROM messages WHERE subject NOT LIKE 'INSCRIPTION_FORMATION:%' ORDER BY created DESC")]
      return self.reply({'items':[pack(r,True) for r in c.execute("SELECT * FROM items WHERE status!='unavailable' ORDER BY updated DESC")],'messages':messages,'registrations':registrations,'newsletter':[dict(r) for r in c.execute('SELECT * FROM newsletter ORDER BY created DESC')],'orders':[dict(r) for r in c.execute('SELECT * FROM orders ORDER BY created DESC')],'users':[dict(r) for r in c.execute('SELECT id,name,email,role,created FROM users')]})
     if path.startswith('/api/file/'):
-     u=self.need(c);r=c.execute('SELECT uploads.*,items.payload,items.status FROM uploads JOIN items ON uploads.item_id=items.id WHERE uploads.id=?',(path.split('/')[-1],)).fetchone()
+     r=c.execute('SELECT uploads.*,items.payload,items.status,items.kind FROM uploads JOIN items ON uploads.item_id=items.id WHERE uploads.id=?',(path.split('/')[-1],)).fetchone()
      if not r:return self.reply({'error':'Fichier introuvable.'},404)
      p=json.loads(r['payload'])
-     if u['role'] not in STAFF and (r['status']!='published' or (p.get('price')!=0 and not c.execute('SELECT 1 FROM enrollments WHERE user_id=? AND item_id=?',(u['id'],r['item_id'])).fetchone())):raise PermissionError('Ce contenu nécessite un accès autorisé.')
+     public_pdf=r['kind']=='resource' and r['status']=='published' and p.get('price')==0 and any(a.get('id')==r['id'] and a.get('preview') for a in p.get('_attachments',[]))
+     if not public_pdf:u=self.need(c)
+     if not public_pdf and u['role'] not in STAFF and (r['status']!='published' or (p.get('price')!=0 and not c.execute('SELECT 1 FROM enrollments WHERE user_id=? AND item_id=?',(u['id'],r['item_id'])).fetchone())):raise PermissionError('Ce contenu nécessite un accès autorisé.')
      if r['path'].startswith('supabase:'):
       from supabase_client import download_file
       raw=download_file('course-files',r['path'][9:])
      else:raw=(DATA/'files'/r['path']).read_bytes()
+     if public_pdf:
+      self.send_response(200);self.send_header('Content-Type','application/pdf');self.send_header('Content-Disposition','inline');self.send_header('Content-Length',str(len(raw)));self.headers_security();self.end_headers();self.wfile.write(raw);return
      c.execute('INSERT INTO downloads VALUES(?,?,?,?,?)',(secrets.token_hex(12),u['id'],r['id'],r['name'],time.time()));self.send_response(200);self.send_header('Content-Type','application/octet-stream');self.send_header('Content-Disposition',"attachment; filename*=UTF-8''"+__import__('urllib.parse',fromlist=['quote']).quote(r['name']));self.send_header('Content-Length',str(len(raw)));self.headers_security();self.end_headers();self.wfile.write(raw);return
     return self.reply({'error':'Page introuvable.'},404)
   except PermissionError as e:self.reply({'error':str(e)},403)
@@ -502,6 +522,15 @@ class App(SimpleHTTPRequestHandler):
        file_path='supabase:'+storage_path
       else:(DATA/'files'/fid).write_bytes(raw)
       attachment={'id':fid,'name':name,'mime':mime,'size':len(raw),'path':file_path}
+      if row['kind']=='resource' and mime=='application/pdf':
+       try:cover,pages=pdf_preview(raw)
+       except Exception:raise ValueError('Aperçu impossible. Vérifiez que le PDF est lisible et sans mot de passe.')
+       key=fid+'.jpg'
+       if supabase_configured():supabase_upload('course-files','covers/'+key,cover,'image/jpeg')
+       else:
+        (DATA/'covers').mkdir(exist_ok=True)
+        (DATA/'covers'/key).write_bytes(cover)
+       attachment.update(preview='/api/cover/'+key,pages=pages)
       p['_attachments']=[*p.get('_attachments',[]),attachment]
       if supabase_configured():cloud_state.save_content(itemid,row['kind'],row['title'],row['category'],row['status'],p)
       c.execute('INSERT INTO uploads VALUES(?,?,?,?,?,?)',(fid,itemid,name,mime,len(raw),file_path))
