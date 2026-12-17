@@ -18,21 +18,17 @@ const faqDefaults=[
  ['Comment savoir si ma demande a été enregistrée ?','Le message « Demande transmise » apparaît à l’écran. Un e-mail récapitulatif est envoyé à l’adresse indiquée. Si vous ne le trouvez pas, vérifiez vos courriers indésirables puis contactez-nous. L’équipe vous contactera pour confirmer votre participation.','contact'],
  ['Quels sont les tarifs et les modalités de paiement ?','Consultez la rubrique « Tarifs » de la fiche lorsqu’elle est renseignée. Pour confirmer le montant et les moyens de paiement acceptés, contactez l’équipe en précisant le certificat choisi.','contact'],
  ['Puis-je m’inscrire à plusieurs certificats ?','Envoyez une demande pour chaque certificat souhaité. Avant de finaliser vos inscriptions, vérifiez avec l’équipe que les horaires sont compatibles.','certificats']]],
- ['Stages et insertion professionnelle','case',[
- ['LEX ASSOCIÉS garantit-il un stage ?','Oui. Un stage est garanti aux auditeurs ayant suivi les 7 modules.','apropos'],
- ['Quelles sont les conditions pour bénéficier du stage ?','Vous devez avoir suivi les 7 modules. Contactez l’équipe pour identifier les modules concernés et connaître les démarches de mise en stage.','contact'],
- ['Puis-je suivre les formations sans expérience professionnelle ?','Les formations s’adressent aussi aux étudiants qui préparent leur premier stage. Indiquez votre niveau d’études à l’équipe pour choisir un parcours adapté.','formations']]],
  ['Bibliothèque juridique','book',[
  ['Comment consulter les ouvrages ?','Ouvrez la bibliothèque, choisissez une catégorie et cliquez sur « Consulter » sous la couverture de l’ouvrage.','bibliotheque'],
  ['Puis-je télécharger les documents ?','Oui. Cliquez sur « Télécharger » sur la fiche de l’ouvrage pour enregistrer le PDF sur votre téléphone ou votre ordinateur.','bibliotheque'],
  ['Comment rechercher un texte juridique ?','Saisissez un titre, une année ou un mot-clé comme « travail ». La recherche parcourt les quatre catégories, même sans accents. Cliquez sur « Effacer » pour revenir à la catégorie de départ.','bibliotheque']]],
  ['Entreprises et cabinets','users',[
- ['Peut-on inscrire plusieurs collaborateurs ?','Pour une demande de groupe, indiquez le nombre de participants, leurs fonctions et les thèmes souhaités. L’équipe vous recontactera pour étudier les modalités.','contact'],
+ ['Peut-on inscrire plusieurs collaborateurs ?','Oui. Pour inscrire plusieurs collaborateurs, rendez-vous sur la page « Contacts » et remplissez le formulaire. Indiquez le nombre de participants, leurs fonctions et les thèmes souhaités. L’équipe vous recontactera pour étudier les modalités.','contact'],
  ['Proposez-vous des formations sur mesure ?','Vous pouvez soumettre un besoin spécifique au cabinet. Décrivez les situations que votre équipe rencontre et les compétences à développer pour permettre au cabinet d’étudier votre demande.','contact'],
  ['Comment demander un devis ?','Dans le formulaire de contact, précisez le nom de votre organisation, le thème, l’effectif, la période souhaitée et le format envisagé, en ligne ou en présentiel.','contact']]]
 ];
 function faqGroups(){
- const saved=configFor('pages').faqGroups;
+ const saved=configFor('pages').faqGroups?.filter((_,i,groups)=>groups.length!==6||i!==3);
  return faqDefaults.map(([title,symbol,rows],i)=>[title,symbol,saved?.[i]??rows]);
 }
 function faqPage(){
