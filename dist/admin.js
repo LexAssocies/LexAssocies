@@ -6,7 +6,7 @@ const managedSections=['formations','boutique','bibliotheque','blog','etudiants'
 const primarySection={formation:'formations',document:'boutique',resource:'bibliotheque',article:'blog'};
 function inSection(item,key,sub=''){return (item.placements||[]).some(p=>p.section===key&&(!sub||p.category===sub))||(primarySection[item.kind]===key&&(!sub||item.category===sub));}
 const originalAdmin=adminPage;
-function adminLayout(tab){return banner('Administration','Votre espace privé pour piloter le site et publier les contenus du cabinet.',false)+`<section class="wrap page-content admin-workspace"><nav class="admin-tabs" aria-label="Navigation administration">${(state.user.role==='editor'?['Contenus','Certificats','Galerie','Corbeille','Mon profil']:['Tableau de bord','Contenus','Corbeille','Commandes','Inscriptions','Demandes','Newsletter','Certificats','Galerie',...(state.user.role==='owner'?['Utilisateurs']:[]),'Mon profil']).map(t=>`<a class="btn ${tab===t?'':'outline'}" href="#/administration?onglet=${enc(t)}"${tab===t?' aria-current="page"':''}>${t}</a>`).join('')}</nav><div id="admin-content"></div></section>`;}
+function adminLayout(tab){return banner('Administration','Votre espace privé pour piloter le site et publier les contenus du cabinet.',false)+`<section class="wrap page-content admin-workspace"><nav class="admin-tabs" aria-label="Navigation administration">${(state.user.role==='editor'?['Contenus','Certificats','Domaines','Galerie','Corbeille','Mon profil']:['Tableau de bord','Contenus','Corbeille','Commandes','Inscriptions','Demandes','Newsletter','Certificats','Domaines','Galerie',...(state.user.role==='owner'?['Utilisateurs']:[]),'Mon profil']).map(t=>`<a class="btn ${tab===t?'':'outline'}" href="#/administration?onglet=${enc(t)}"${tab===t?' aria-current="page"':''}>${t}</a>`).join('')}</nav><div id="admin-content"></div></section>`;}
 
 function certificateAdmin(box,d){
  const records=d.items.filter(i=>i.kind==='certificate'&&i.status!=='archived');
@@ -27,12 +27,13 @@ adminPage=async function(params){
  if(!state.user){adminAccess();return;}
  if(!['owner','admin','editor'].includes(state.user.role)){main.innerHTML=banner('Accès réservé')+`<section class="wrap section"><p>Ce compte ne dispose pas des droits d’administration.</p>${button('Mon compte','#/compte')}</section>`;return;}
  const tab=params.get('onglet')||(state.user.role==='editor'?'Contenus':'Tableau de bord');
- if(state.user.role==='editor'&&!['Contenus','Certificats','Galerie','Corbeille','Mon profil'].includes(tab)){main.innerHTML=adminLayout('Contenus');$('#admin-content').textContent='Votre rôle donne accès uniquement aux contenus et à votre profil.';return;}
+ if(state.user.role==='editor'&&!['Contenus','Certificats','Domaines','Galerie','Corbeille','Mon profil'].includes(tab)){main.innerHTML=adminLayout('Contenus');$('#admin-content').textContent='Votre rôle donne accès uniquement aux contenus et à votre profil.';return;}
  if(['Utilisateurs','Mon profil'].includes(tab)){await securityPage(tab);return;}
  if(['Demandes','Newsletter'].includes(tab)){await originalAdmin(params);return;}
  const token=pageToken;const [d,stats]=await Promise.all([api('admin'),state.user.role==='editor'?Promise.resolve({}):api('admin/overview?days='+(params.get('jours')||'30'))]);if(token!==pageToken)return;
  main.innerHTML=adminLayout(tab);
  const box=$('#admin-content');
+ if(tab==='Domaines'){fieldsAdmin(box,d);return;}
  if(tab==='Certificats'){certificateAdmin(box,d);return;}
  if(tab==='Galerie'){
   const photos=d.items.filter(i=>i.kind==='gallery'&&i.status!=='archived');
@@ -65,7 +66,7 @@ adminPage=async function(params){
   const draw=()=>{$('#order-list').innerHTML=stats.orders.filter(o=>!$('#order-filter').value||o.status===$('#order-filter').value).map(o=>`<article class="admin-order"><div class="account-heading"><div><h3>Commande ${esc(o.id.slice(0,10))}</h3><p>${esc(o.name)} · ${esc(o.email)} · ${date(o.created)}</p></div><strong>${money(o.total)}</strong></div>${o.delivery&&o.delivery.last_name?`<dl class="order-delivery"><dt>Nom et prénoms</dt><dd>${esc(o.delivery.last_name)} ${esc(o.delivery.first_name)}</dd><dt>Téléphone</dt><dd>${esc(o.delivery.phone)}</dd><dt>Adresse de livraison</dt><dd class="prose">${esc(o.delivery.address)}</dd></dl>`:'<p class="muted">Coordonnées de livraison non renseignées pour cette ancienne commande.</p>'}<ul>${o.lines.map(l=>`<li>${esc(l.title)} — ${l.quantity} × ${money(l.price)}</li>`).join('')}</ul><form data-order-id="${esc(o.id)}"><div class="form-grid"><label>Statut<select name="status">${Object.entries(orderLabels).map(([v,l])=>`<option value="${v}" ${v===o.status?'selected':''}>${l}</option>`).join('')}</select></label><label>Note interne<textarea name="note" maxlength="3000" placeholder="Suivi, échange avec le client, prochaine action…"></textarea></label></div><button class="btn small">Enregistrer le traitement</button><div class="feedback" role="status"></div></form>${o.history.length?`<details><summary>Historique du traitement</summary>${o.history.map(h=>`<p>${date(h.created)} · ${orderLabels[h.status]}<br>${esc(h.note)}</p>`).join('')}</details>`:''}</article>`).join('')||'<p>Aucune commande pour cette sélection.</p>';$$('[data-order-id]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=$('button',f);b.disabled=true;try{await api('admin/order',{id:f.dataset.orderId,...Object.fromEntries(new FormData(f))});toast('Traitement enregistré.');await render();}catch(err){feedback(f,err.message,true);}finally{b.disabled=false;}});};$('#order-filter').onchange=draw;draw();return;
  }
  box.innerHTML=`<div class="account-heading"><div><h2>Gérer les contenus</h2><p>Publiez, modifiez ou retirez les contenus de chaque rubrique.</p></div><button class="btn" id="new-item">Ajouter un contenu</button></div><div class="admin-filters"><label>Page<select id="content-section"><option value="">Toutes les pages</option>${managedSections.map(k=>`<option value="${k}">${labels[k]}</option>`).join('')}</select></label><label>Publication<select id="content-status"><option value="">Tous les statuts</option>${Object.entries(publicationLabels).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label><label>Rechercher<input id="content-search" placeholder="Titre ou rubrique"></label></div><div id="content-list"></div><p style="margin-top:24px"><a class="btn outline" href="#/administration?onglet=Corbeille">Ouvrir la corbeille</a></p>`;
- const draw=()=>{const section=$('#content-section').value,status=$('#content-status').value,q=$('#content-search').value.toLocaleLowerCase('fr');const list=d.items.filter(i=>i.kind!=='gallery'&&i.kind!=='certificate'&&i.status!=='archived'&&(!section||inSection(i,section))&&(!status||i.status===status)&&(!q||(i.title+' '+i.category).toLocaleLowerCase('fr').includes(q)));$('#content-list').innerHTML=`<p class="muted">${list.length} contenu(s)</p>`+list.map(i=>`<div class="list-row"><div><h3>${esc(i.title)}</h3><p>${adminKinds[i.kind]} · ${esc(i.category)} · <b>${publicationLabels[i.status]}</b>${i.demo?' · Exemple':''}</p><p class="tiny">${[...new Set([primarySection[i.kind],...(i.placements||[]).map(p=>p.section)].filter(Boolean))].map(k=>labels[k]).join(' · ')}</p></div><div class="actions"><button class="btn outline small" data-edit="${esc(i.id)}">Modifier</button><button class="text-link" data-archive="${esc(i.id)}" data-restore="${i.status==='archived'}">${i.status==='archived'?'Restaurer et publier':'Retirer du site'}</button></div></div>`).join('');$$('[data-edit]').forEach(b=>b.onclick=()=>editor(d.items.find(i=>i.id===b.dataset.edit)));$$('[data-archive]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('admin/archive',{id:b.dataset.archive,restore:b.dataset.restore==='true'});await refresh();await render();toast(b.dataset.restore==='true'?'Contenu restauré et publié.':'Contenu déplacé dans la corbeille.');}catch(err){toast(err.message);b.disabled=false;}});};['content-section','content-status','content-search'].forEach(id=>$('#'+id).oninput=draw);draw();$('#new-item').onclick=()=>editor({kind:({formations:'formation',boutique:'document',bibliotheque:'resource',blog:'article'})[$('#content-section').value]||'resource',status:'draft',modules:[],price:null,language:'Français',placements:[]});
+ const draw=()=>{const section=$('#content-section').value,status=$('#content-status').value,q=$('#content-search').value.toLocaleLowerCase('fr');const list=d.items.filter(i=>i.kind!=='training_fields'&&i.kind!=='gallery'&&i.kind!=='certificate'&&i.status!=='archived'&&(!section||inSection(i,section))&&(!status||i.status===status)&&(!q||(i.title+' '+i.category).toLocaleLowerCase('fr').includes(q)));$('#content-list').innerHTML=`<p class="muted">${list.length} contenu(s)</p>`+list.map(i=>`<div class="list-row"><div><h3>${esc(i.title)}</h3><p>${adminKinds[i.kind]} · ${esc(i.category)} · <b>${publicationLabels[i.status]}</b>${i.demo?' · Exemple':''}</p><p class="tiny">${[...new Set([primarySection[i.kind],...(i.placements||[]).map(p=>p.section)].filter(Boolean))].map(k=>labels[k]).join(' · ')}</p></div><div class="actions"><button class="btn outline small" data-edit="${esc(i.id)}">Modifier</button><button class="text-link" data-archive="${esc(i.id)}" data-restore="${i.status==='archived'}">${i.status==='archived'?'Restaurer et publier':'Retirer du site'}</button></div></div>`).join('');$$('[data-edit]').forEach(b=>b.onclick=()=>editor(d.items.find(i=>i.id===b.dataset.edit)));$$('[data-archive]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('admin/archive',{id:b.dataset.archive,restore:b.dataset.restore==='true'});await refresh();await render();toast(b.dataset.restore==='true'?'Contenu restauré et publié.':'Contenu déplacé dans la corbeille.');}catch(err){toast(err.message);b.disabled=false;}});};['content-section','content-status','content-search'].forEach(id=>$('#'+id).oninput=draw);draw();$('#new-item').onclick=()=>editor({kind:({formations:'formation',boutique:'document',bibliotheque:'resource',blog:'article'})[$('#content-section').value]||'resource',status:'draft',modules:[],price:null,language:'Français',placements:[]});
 };
 function pageName(path){const key=path.split('/')[1];return key?(labels[key]||({'contenu':'Fiche','domaine':'Domaine','recherche':'Recherche','abonnements':'Abonnements'})[key]||key)+(path.split('/')[2]?' / '+decodeURIComponent(path.split('/').slice(2).join('/')):''):'Accueil';}
 function adminAccess(){
@@ -155,4 +156,50 @@ function coverImageEditor(form){
   }catch(err){message.textContent=err.message;message.className='feedback error';}
   finally{save.disabled=false;file.disabled=false;remove.disabled=false;file.value='';}
  };
+}
+
+function fieldsAdmin(box,d){
+ const fields=trainingFields(d.items).map(f=>({...f}));
+ box.innerHTML=`<h2>Domaines de formation</h2><p>Les quatre premiers domaines apparaissent sur l’accueil.</p>
+ <form class="certificate-editor" id="field-edit">
+ <label>Domaine<input name="title" required maxlength="140"></label>
+ <label>Description<textarea name="description" required maxlength="350"></textarea></label>
+ <label>Icône<select name="icon">${Object.entries({scale:'Balance',file:'Document',case:'Entreprise',users:'Personnes',home:'Maison',shield:'Protection',book:'Livre'}).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+ <div><button class="btn">Ajouter</button> <button type="reset" class="btn outline">Annuler</button></div></form>
+ <p role="status"></p><div class="certificate-admin-list"></div>`;
+ const form=box.querySelector('form'),list=box.querySelector('.certificate-admin-list'),msg=box.querySelector('[role=status]');
+ let editing=-1,busy=false;
+ function render(){
+ list.innerHTML=fields.map((f,i)=>`<article><div><strong>${i+1}. ${esc(f.title)}</strong><p>${esc(f.description)}</p></div><div class="actions"><button class="btn outline small" data-edit="${i}">Modifier</button><button class="text-link" data-remove="${i}">Supprimer</button></div></article>`).join('');
+ }
+ form.onreset=()=>{editing=-1;form.querySelector('button').textContent='Ajouter'};
+ async function save(next){
+ if(busy)return;
+ busy=true;box.inert=true;
+ try{
+ const item={id:'training-fields',kind:'training_fields',title:'Domaines de formation',fields:next,status:'published',category:'Formations'};
+ await api('admin/item',{item});
+ state.items=[item,...state.items.filter(i=>i.kind!==item.kind)];
+ fields.splice(0,fields.length,...next);form.reset();render();msg.textContent='Liste publiée.';
+ }catch(e){msg.textContent=e.message}finally{busy=false;box.inert=false}
+ }
+ form.onsubmit=e=>{
+ e.preventDefault();
+ const next=fields.slice(),f=Object.fromEntries(new FormData(form));
+ f.title=f.title.trim();f.description=f.description.trim();
+ if(editing<0)next.push(f);else next[editing]={...fields[editing],...f};
+ save(next);
+ };
+ list.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-remove')){
+ const n=Number(b.dataset.remove);
+ if(confirm('Supprimer « '+fields[n].title+' » ?'))save(fields.filter((_,i)=>i!==n));
+ return;
+ }
+ editing=Number(b.dataset.edit);
+ for(const key of ['title','description','icon'])form.elements.namedItem(key).value=fields[editing][key];
+ form.querySelector('button').textContent='Enregistrer';form.elements.namedItem('title').focus();
+ };
+ render();
 }

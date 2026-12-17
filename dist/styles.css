@@ -223,3 +223,6 @@ footer{background:var(--navy)}
 @media (min-width: 1025px){
   .hero-slide:nth-child(2){background-position:50% -8vw}
 }
+
+@media(min-width:1050px){.certificate-domain-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.certificate-domain-grid .certificate-domain{height:auto;overflow-wrap:anywhere}

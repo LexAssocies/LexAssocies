@@ -457,7 +457,17 @@ class App(SimpleHTTPRequestHandler):
       return self.reply({'ok':True,'image':'/api/cover/'+name})
      if path=='/api/admin/item':
       p=data.get('item',{});itemid=clean(p.get('id'),120) or secrets.token_hex(10);title=clean(p.get('title'),250);kind=p.get('kind');status=p.get('status','draft')
-      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery','certificate'):raise ValueError('Type de contenu invalide.')
+      if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery','certificate','training_fields'):raise ValueError('Type de contenu invalide.')
+      if kind=='training_fields':
+       fields=p.get('fields')
+       if itemid!='training-fields' or status!='published' or not isinstance(fields,list) or len(fields)>300:raise ValueError('Liste de domaines invalide.')
+       names=set()
+       for field in fields:
+        if not isinstance(field,dict) or any(not isinstance(field.get(k),str) or not field[k].strip() or len(field[k])>limit for k,limit in [('title',140),('description',350)]):raise ValueError('Vérifiez les titres et descriptions.')
+        key=field['title'].strip().casefold()
+        if key in names:raise ValueError('Ce domaine existe déjà.')
+        names.add(key)
+      elif itemid=='training-fields':raise ValueError('Identifiant réservé.')
       if not title:raise ValueError('Un titre est obligatoire.')
       if status not in ('draft','published','archived'):raise ValueError('Statut invalide.')
       existing=c.execute('SELECT payload FROM items WHERE id=?',(itemid,)).fetchone()
