@@ -249,3 +249,16 @@ footer{background:var(--navy)}
 .about-story p:first-child{font-size:clamp(17px,1.45vw,21px);line-height:1.65}
 .about-story strong{color:#066b76;font-weight:600}
 .about-story .actions{margin-top:30px}
+
+@media(max-width:560px){
+ .spaces.home-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
+ .spaces.home-domains .space-card{grid-column:auto;display:flex;flex-direction:column;align-items:flex-start}
+ .home-domains .icon{flex:none}
+ .home-domains h3{min-height:2.7em}
+ .home-domains p{width:100%}
+ .home-domains .text-link{margin-top:auto;line-height:1.4}
+}
+@media(max-width:380px){
+ .home-domains h3{min-height:4.05em}
+ .home-domains .text-link{min-height:2.8em}
+}
