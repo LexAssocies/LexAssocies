@@ -410,10 +410,18 @@ class App(SimpleHTTPRequestHandler):
      name=clean(data.get('name'),160);mail=email(data.get('email'));phone=clean(data.get('phone'),40)
      if not name:raise ValueError('Indiquez votre nom complet.')
      if not re.fullmatch(r'[+0-9(). /-]{6,40}',phone) or len(re.sub(r'\D','',phone))<6:raise ValueError('Indiquez un numéro de téléphone ou WhatsApp valide.')
-     if not data.get('consent'):raise ValueError('Votre accord est nécessaire pour être recontacté au sujet de cette formation.')
-     contact_method=clean(data.get('contact_method'),20)
-     if contact_method not in ('whatsapp','telephone','email'):raise ValueError('Choisissez un moyen de contact valide.')
-     details={'course_id':itemid,'course_title':course_title,'profession':clean(data.get('profession'),160),'location':clean(data.get('location'),160),'contact_method':contact_method,'message':clean(data.get('message'),1200),'consent':True,'internal_note':''}
+     if data.get('consent') is not True:raise ValueError('Votre accord est nécessaire pour être recontacté.')
+     profession=clean(data.get('profession'),160)
+     if profession not in ['Professionnel du droit', 'Clerc de commissaire de justice', 'Juriste d’entreprise', 'Juriste en cabinet', 'Étudiant en droit', 'Autre']:raise ValueError('Choisissez votre profil professionnel.')
+     if profession=='Autre':
+      other=clean(data.get('other_profile'),150)
+      if not other:raise ValueError('Précisez votre profil professionnel.')
+      profession='Autre – '+other
+     from datetime import date as registration_day
+     try:planned=registration_day.fromisoformat(str(data.get('registration_date','')))
+     except ValueError:raise ValueError('Choisissez une date d’inscription valide.') from None
+     if planned.isoformat()<time.strftime('%Y-%m-%d',time.gmtime(now)):raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
+     details={'course_id':itemid,'course_title':course_title,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
      if supabase_configured():
