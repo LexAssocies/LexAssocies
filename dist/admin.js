@@ -39,6 +39,7 @@ adminPage=async function(params){
  if(tab==='Domaines'){fieldsAdmin(box,d);return;}
  if(tab==='Certificats'){certificateAdmin(box,d);if(params.has('ajout'))$('#certificate-new').click();return;}
  if(tab==='Carrousel')return slidesPanel(box);
+ if(tab==='FAQ')return faqEditor(box);
  if(tab==='Pages du site')return pagesPanel(box);
  if(tab==='Paramètres')return settingsPanel(box,d);
  if(tab==='Newsletter')return newsletterPanel(box,d.newsletter);

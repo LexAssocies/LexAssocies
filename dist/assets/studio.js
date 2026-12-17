@@ -192,7 +192,7 @@ function applySlides(){
  });
  dots.hidden=container.children.length<2;
 }
-const pageDefs={apropos:['À propos de nous',aboutPage,'.lex-intro h1,.lex-intro h2,.lex-intro p:not(:has(*)),.lex-intro p em,.lex-intro p strong,.lex-intro li:not(:has(*)),.lex-intro li span,.lex-intro li strong'],formateurs:['Nos formateurs',trainersPage,'.section-heading h2,.section-heading p,.card h3,.card p,.about-section h2,.about-section p'],faq:['FAQ',faqPage,'.faq h2,.faq summary,.faq p'],accueil:['Accueil',home,'.section-title h2,.section-title p,.audience h2,.audience p,.ribbon b,.ribbon span']};
+const pageDefs={apropos:['À propos de nous',aboutPage,'.lex-intro h1,.lex-intro h2,.lex-intro p:not(:has(*)),.lex-intro p em,.lex-intro p strong,.lex-intro li:not(:has(*)),.lex-intro li span,.lex-intro li strong'],formateurs:['Nos formateurs',trainersPage,'.section-heading h2,.section-heading p,.card h3,.card p,.about-section h2,.about-section p'],accueil:['Accueil',home,'.section-title h2,.section-title p,.audience h2,.audience p,.ribbon b,.ribbon span']};
 function pageCopy(key,root){
  const values=configFor('pages')[key]||[];
  $$(pageDefs[key][2],root).forEach((el,i)=>{if(values[i]!=null&&values[i]!==el.textContent)el.textContent=values[i]});
@@ -295,7 +295,7 @@ function studioList(box,d,kind){
  };
 }
 function studioTabs(){
- const content=['Carrousel','Domaines','Certificats','Bibliothèque','Boutique','Galerie','Pages du site'];
+ const content=['Carrousel','Domaines','Certificats','Bibliothèque','Boutique','Galerie','Pages du site','FAQ'];
  return [...(state.user.role==='editor'?content:['Tableau de bord',...content,'Inscriptions','Commandes','Newsletter','Demandes','Paramètres']),...(state.user.role==='owner'?['Utilisateurs']:[]),'Corbeille','Mon profil'];
 }
 function dashboardLinks(box,d,stats){
