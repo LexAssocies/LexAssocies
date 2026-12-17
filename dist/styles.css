@@ -263,7 +263,7 @@ footer{background:var(--navy)}
  .home-domains .text-link{min-height:2.8em}
 }
 
-.lex-intro.wrap{max-width:760px;margin-inline:auto;padding-block:clamp(28px,5vw,64px);color:#1e1d1b;font:clamp(18px,1.45vw,21px)/1.52 Georgia,'Times New Roman',serif}
+.lex-intro.wrap{max-width:760px;margin-inline:auto;padding-block:clamp(28px,5vw,64px);color:#1e1d1b;font-size:clamp(18px,1.45vw,21px);line-height:1.52;font-family:inherit}
 .lex-intro :is(h1,h2,p,ul,li){font-family:inherit;color:inherit;text-align:left;letter-spacing:normal}
 .lex-intro h1{font-size:1.48em;line-height:1.2;margin:0 0 .35em}
 .lex-intro h2{font-size:1.19em;line-height:1.25;margin:1.3em 0 .35em}
