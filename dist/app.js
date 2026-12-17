@@ -333,7 +333,7 @@ function contactPage(params){main.innerHTML=banner('Contacts','Échangeons au su
 </ul>
 <h2>Notre engagement</h2>
 <p>Vous transmettre le goût du travail précis et l’exigence de rigueur qui font la différence dans un dossier.</p>
-<div class="actions">${button('Découvrir nos certificats','#/certificats')}</div>
+<div class="actions">${button('DÉCOUVREZ NOS CERTIFICATS ET INSCRIVEZ-VOUS','#/certificats')}</div>
 </article>`;
 }
 function subscriptionPage(){const features=['Articles','Bibliothèque','Documents','Formations','Webinaires','Réductions','Téléchargements','Veille','Supports premium','Comptes collaborateurs'];main.innerHTML=banner('Abonnements','Choisissez l’accès adapté à votre usage de la plateforme.')+`<div class="wrap page-content">${plans()}<h2 style="margin-top:45px">Comparer les offres</h2><p class="notice">Les tarifs, quotas et conditions des offres payantes sont en cours de définition. Aucune souscription payante n’est activée.</p><div class="table-scroll"><table><thead><tr><th>Services</th>${items('plan').map(i=>`<th>${esc(i.title)}</th>`).join('')}</tr></thead><tbody>${features.map(f=>`<tr><th>${f}</th>${items('plan').map(i=>`<td>${i.price===0?(['Articles','Formations'].includes(f)?'Contenus gratuits':'Selon les contenus'):'À confirmer'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;}
