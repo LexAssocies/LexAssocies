@@ -99,8 +99,8 @@ footer{background:var(--navy)}
   .hero-content .actions{display:grid;grid-template-columns:1fr;gap:3px}
   .hero-content .actions .btn{width:100%;min-height:43px;border-radius:6px}
   .hero-content .actions .btn.outline{min-height:34px;padding:5px 10px;border:0;color:#075b64;background:transparent}
-  .hero-dots{top:clamp(193px,calc(58vw - 12px),243px);bottom:auto;left:auto;right:17px;transform:none;gap:7px}
-  .hero-dots button{width:17px;height:4px;border-radius:4px;background:#ffffffa8;box-shadow:0 1px 4px #0015}
+  .hero-dots{grid-area:2 / 1;top:0;bottom:auto;left:auto;right:34px;transform:none;gap:7px}
+  .hero-dots button{width:17px;height:4px;border-radius:4px;background:#a7b5bf;box-shadow:none}
   .hero-dots button.active,.hero-dots button[aria-pressed=true]{width:25px;background:var(--copper)}
   .section{padding:34px 0}
   .section.compact{padding:26px 0}
