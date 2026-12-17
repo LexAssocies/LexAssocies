@@ -108,15 +108,37 @@ def email(value):
  if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',value):raise ValueError('Adresse e-mail invalide.')
  return value
 def notify_contact(name,address,phone,subject,body):
- api_key=os.environ.get('RESEND_API_KEY','').strip()
- sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
  recipient=os.environ.get('CONTACT_NOTIFICATION_EMAIL','lexassocies7@gmail.com').strip()
- if not api_key:return False,'missing_api_key'
- if not sender:return False,'missing_from_email'
  if not recipient:return False,'missing_recipient'
  lines=['Nouveau message reçu depuis le formulaire de contact LEX ASSOCIÉS.','',f'Nom : {name}',f'E-mail : {address or "Non renseigné"}',f'Téléphone : {phone or "Non renseigné"}',f'Objet : {subject or "Sans objet"}','','Message :',body]
- message={'from':sender,'to':[recipient],'subject':'Nouveau message — site LEX ASSOCIÉS','text':'\n'.join(lines)}
+ message={'to':[recipient],'subject':'Nouveau message — site LEX ASSOCIÉS','text':'\n'.join(lines)}
  if address:message['reply_to']=address
+ return send_message_email(message)
+
+def notify_candidate(name,mail,title):
+ from html import escape
+ if re.search(r'[,;<>\s]',mail):return False,'invalid_address'
+ greeting=f'Bonjour {name},'
+ intro='Nous vous remercions pour votre confiance et l’intérêt que vous portez à LEX ASSOCIÉS.'
+ receipt='Votre demande d’inscription au certificat'
+ followup='Notre équipe vous contactera prochainement pour vous communiquer les modalités de participation et finaliser votre inscription.'
+ contacts='Pour toute question, contactez-nous au +225 05 74 44 13 75 ou au +225 05 46 42 04 88.'
+ closing='Au plaisir de vous accompagner dans votre parcours professionnel.'
+ text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
+ html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#08162d;border-top:5px solid #ff8000">
+ <img src="https://www.lexassocies.com/assets/logo-lex-associes.png" width="120" alt="LEX ASSOCIÉS">
+ <p>{escape(greeting)}</p><p>{intro}</p>
+ <p>{receipt} <strong style="color:#066b76">« {escape(title)} »</strong> a bien été enregistrée.</p>
+ <p>{followup}</p><p>{contacts}</p><p>{closing}</p>
+ <strong>L’équipe LEX ASSOCIÉS</strong><br><em>Maîtrisez la pratique juridique.</em></div>"""
+ return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':'lexassocies7@gmail.com'})
+
+def send_message_email(message):
+ api_key=os.environ.get('RESEND_API_KEY','').strip()
+ sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
+ if not api_key:return False,'missing_api_key'
+ if not sender:return False,'missing_from_email'
+ message['from']=sender
  request=Request('https://api.resend.com/emails',data=json.dumps(message).encode('utf-8'),headers={'User-Agent':'LexAssocies/1.0','Authorization':f'Bearer {api_key}','Content-Type':'application/json'},method='POST')
  try:
   with urlopen(request,timeout=8) as response:
@@ -427,6 +449,12 @@ class App(SimpleHTTPRequestHandler):
      if supabase_configured():
       try:supabase_request('/rest/v1/messages','POST',{'id':mid,'name':name,'email':mail,'phone':phone,'subject':subject,'body':body,'status':'a_contacter'},None)
       except Exception:raise ValueError('La demande n’a pas pu être enregistrée. Réessayez dans quelques instants.') from None
+     c.commit()
+     if itemid.startswith('certificate:'):
+      try:
+       sent,reason=notify_candidate(name,mail,course_title)
+       if not sent:print('candidate_email',mid,reason,flush=True)
+      except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
      return self.reply({'ok':True,'message':'Votre demande d’inscription est transmise. Notre équipe vous contactera pour confirmer les modalités de la formation.'})
     if path=='/api/contact':
      name=clean(data.get('name'),160);body=clean(data.get('message'));mail=email(data.get('email'))
