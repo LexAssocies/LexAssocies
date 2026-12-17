@@ -33,11 +33,11 @@ def enabled(host):
  c=config();return c.get('indexing_enabled') is True and host==urlsplit(c['public_url']).netloc
 def public_items(c):
  result=[]
- for r in c.execute("SELECT * FROM items WHERE status='published' ORDER BY updated DESC"):
+ for r in c.execute("SELECT * FROM items WHERE status='published' AND kind NOT IN ('settings','training_fields') ORDER BY updated DESC"):
   p=json.loads(r['payload']);p.update(id=r['id'],title=r['title'],kind=r['kind'],category=r['category'],updated=r['updated']);result.append(p)
  return result
 def certificate_programs(c):
- return CERTIFICATE_PROGRAMS+[i for i in public_items(c) if i.get('kind')=='certificate']
+ return [i for i in public_items(c) if i.get('kind')=='certificate']
 def metadata(c,route,host):
  parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None
  title,description=PAGES.get(path,('Espace privé','Espace personnel de la plateforme LEX ASSOCIÉS.'))

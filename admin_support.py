@@ -1,4 +1,5 @@
 """Private administration, content placement and first-party aggregate statistics."""
+import publishing
 import json, secrets, re, time
 from pathlib import Path
 try:
@@ -32,7 +33,7 @@ def validate_content(p):
  if p.get('kind')=='gallery':
   targets=p.get('gallery_targets',[])
   if not isinstance(targets,list) or not targets or len(targets)>2 or any(t not in ('galerie','accueil') for t in targets):raise ValueError('Choisissez où afficher cette photo.')
-  if not str(p.get('image','')).startswith('/api/cover/'):raise ValueError('Ajoutez une photo valide.')
+  if not (p.get('media') or re.fullmatch('[a-zA-Z0-9_-]{11}',p.get('youtube','')) or str(p.get('image','')).startswith('/api/cover/')):raise ValueError('Ajoutez une photo ou une vidéo valide.')
  if not isinstance(placements,list) or len(placements)>100:raise ValueError('Rubriques invalides.')
  for entry in placements:
   if not isinstance(entry,dict) or entry.get('section') not in SECTIONS or entry.get('category') not in TAXONOMY[entry['section']]:raise ValueError('Choisissez une rubrique existante pour chaque page.')
@@ -50,7 +51,7 @@ def admin_post(c,path,data,uid,now):
  if path=='/api/admin/archive':
   status='published' if data.get('restore') else 'archived'
   row=c.execute('SELECT * FROM items WHERE id=?',(str(data.get('id','')),)).fetchone()
-  if not row:raise ValueError('Contenu introuvable.')
+  if not row or row['kind']=='settings':raise ValueError('Contenu introuvable.')
   if supabase_configured():
    from cloud_state import save_content
    save_content(row['id'],row['kind'],row['title'],row['category'],status,json.loads(row['payload']))
@@ -87,12 +88,16 @@ def track_visit(c,data,now,user,headers):
  if not all(re.fullmatch('[a-f0-9-]{36}',v) for v in (visitor,session)) or not page or event not in ('view','click','engagement') or (event=='click' and not target):raise ValueError('Événement invalide.')
  if c.execute('SELECT count(*) FROM visits WHERE session=? AND created>?',(session,now-60)).fetchone()[0]>=60:return {'ok':True}
  seconds=max(0,min(120,int(data.get('seconds',0)))) if event=='engagement' else 0
- c.execute('INSERT INTO visits VALUES(?,?,?,?,?,?,?,?)',(secrets.token_hex(12),visitor,session,page,event,target,seconds,now))
+ vid=str(publishing.uuid.uuid4())
+ if publishing.cloud_state.enabled():
+  supabase_request('/rest/v1/visits','POST',dict(id=vid,visitor=visitor,session=session,page=page,event=event,target=target,seconds=seconds))
+ c.execute('INSERT INTO visits VALUES(?,?,?,?,?,?,?,?)',(vid,visitor,session,page,event,target,seconds,now))
  c.execute('DELETE FROM visits WHERE created<?',(now-90*86400,))
  return {'ok':True}
 
 def admin_get(c,query):
  days=int(query.get('days',['30'])[0]);days=days if days in (7,30,90) else 30;since=time.time()-days*86400
+ publishing.visits(c,days)
  totals=dict(c.execute("SELECT count(DISTINCT visitor) visitors,count(DISTINCT session) sessions,count(*) views FROM visits WHERE event='view' AND created>=?",(since,)).fetchone())
  totals['seconds']=c.execute("SELECT coalesce(sum(seconds),0) FROM visits WHERE event='engagement' AND created>=?",(since,)).fetchone()[0]
  pages=[dict(r) for r in c.execute("SELECT page,count(*) views,count(DISTINCT visitor) visitors FROM visits WHERE event='view' AND created>=? GROUP BY page ORDER BY views DESC LIMIT 30",(since,))]

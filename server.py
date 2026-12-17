@@ -11,11 +11,13 @@ DATA=Path(os.environ.get('LEX_DATA_DIR', '/tmp/lex-associes-data' if os.environ.
 DATA.mkdir(parents=True,exist_ok=True)
 (DATA/'files').mkdir(exist_ok=True)
 PORT=int(os.environ.get('LEX_PORT','4180'))
-RELEASE='20261217-contact-email-2'
+RELEASE='20261217-admin'
 from security import STAFF, initialize_security, suspended, audit, get_security, account_action, recover
 from admin_support import initialize_admin, admin_get, admin_post, track_visit, validate_content
 import seo
 import cloud_state
+import publishing
+import media_store
 try:
  from supabase_client import configured as supabase_configured, request as supabase_request, upload_file as supabase_upload, auth_login as supabase_auth_login, auth_user as supabase_auth_user
 except Exception:
@@ -77,8 +79,8 @@ def pdf_preview(raw):
 def pack(row,full=False):
  p=json.loads(row['payload']);p.update(id=row['id'],kind=row['kind'],title=row['title'],category=row['category'],status=row['status'],updated=row['updated'])
  if row['kind']=='resource':
-  p.pop('pdf',None)
-  if not full and p.get('price')==0:
+  if not re.fullmatch(r'/assets/(ivoire|ohada)/[0-9]+[.]pdf',str(p.get('pdf'))):p.pop('pdf',None)
+  if not full and p.get('price')==0 and not p.get('media'):
    f=next((a for a in p.get('_attachments',[]) if a.get('preview')),None)
    if f:p.update(pdf='/api/file/'+f['id'],image=p.get('image') or f['preview'],pages=f.get('pages'))
  for key in ('_attachments','_supabase_id','_local_id'):p.pop(key,None)
@@ -107,31 +109,32 @@ def email(value):
  value=clean(value,254).lower()
  if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',value):raise ValueError('Adresse e-mail invalide.')
  return value
-def notify_contact(name,address,phone,subject,body):
- recipient=os.environ.get('CONTACT_NOTIFICATION_EMAIL','lexassocies7@gmail.com').strip()
+def notify_contact(name,address,phone,subject,body,recipient=None):
+ recipient=recipient or os.environ.get('CONTACT_NOTIFICATION_EMAIL','lexassocies7@gmail.com').strip()
  if not recipient:return False,'missing_recipient'
  lines=['Nouveau message reçu depuis le formulaire de contact LEX ASSOCIÉS.','',f'Nom : {name}',f'E-mail : {address or "Non renseigné"}',f'Téléphone : {phone or "Non renseigné"}',f'Objet : {subject or "Sans objet"}','','Message :',body]
  message={'to':[recipient],'subject':'Nouveau message — site LEX ASSOCIÉS','text':'\n'.join(lines)}
  if address:message['reply_to']=address
  return send_message_email(message)
 
-def notify_candidate(name,mail,title):
+def notify_candidate(name,mail,title,site=None):
+ site=site or {}
  from html import escape
  if re.search(r'[,;<>\s]',mail):return False,'invalid_address'
  greeting=f'Bonjour {name},'
  intro='Nous vous remercions pour votre confiance et l’intérêt que vous portez à LEX ASSOCIÉS.'
  receipt='Votre demande d’inscription au certificat'
  followup='Notre équipe vous contactera prochainement pour vous communiquer les modalités de participation et finaliser votre inscription.'
- contacts='Pour toute question, contactez-nous au +225 05 74 44 13 75 ou au +225 05 46 42 04 88.'
+ contacts='Pour toute question, contactez-nous au '+' ou au '.join(filter(None,[site.get('phone') or '+225 05 74 44 13 75',site.get('second','+225 05 46 42 04 88')]))+'.'
  closing='Au plaisir de vous accompagner dans votre parcours professionnel.'
  text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
  html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#08162d;border-top:5px solid #ff8000">
  <img src="https://www.lexassocies.com/assets/logo-lex-associes.png" width="120" alt="LEX ASSOCIÉS">
  <p>{escape(greeting)}</p><p>{intro}</p>
  <p>{receipt} <strong style="color:#066b76">« {escape(title)} »</strong> a bien été enregistrée.</p>
- <p>{followup}</p><p>{contacts}</p><p>{closing}</p>
+ <p>{followup}</p><p>{escape(contacts)}</p><p>{closing}</p>
  <strong>L’équipe LEX ASSOCIÉS</strong><br><em>Maîtrisez la pratique juridique.</em></div>"""
- return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':'lexassocies7@gmail.com'})
+ return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':site.get('email') or 'lexassocies7@gmail.com'})
 
 def send_message_email(message):
  api_key=os.environ.get('RESEND_API_KEY','').strip()
@@ -239,34 +242,50 @@ class App(SimpleHTTPRequestHandler):
    except Exception:self.reply({'error':'Image indisponible.'},404)
    return
   if path=='/api/seo':
-   with db() as c:return self.reply(seo.metadata(c,parse_qs(urlparse(self.path).query).get('route',['/'])[0],self.headers.get('Host','')))
+   with db() as c:
+    if 'certificat' in self.path or 'contenu' in self.path:publishing.catalogue(c)
+    return self.reply(seo.metadata(c,parse_qs(urlparse(self.path).query).get('route',['/'])[0],self.headers.get('Host','')))
   if path in ('/robots.txt','/sitemap.xml'):
-   with db() as c:body=seo.robots(self.headers.get('Host','')) if path=='/robots.txt' else seo.sitemap(c,self.headers.get('Host',''))
+   with db() as c:
+    if path=='/sitemap.xml':publishing.catalogue(c)
+    body=seo.robots(self.headers.get('Host','')) if path=='/robots.txt' else seo.sitemap(c,self.headers.get('Host',''))
    return self.page_response(body,'text/plain' if path=='/robots.txt' else 'application/xml')
   if path=='/index.html':
    self.send_response(301);self.send_header('Location','/');self.end_headers();return
   if not path.startswith('/api/') and (path=='/' or not Path(path).suffix):
-   with db() as c:body,meta=seo.document(c,self.path,self.headers.get('Host',''))
+   with db() as c:
+    if path=='/certificats':publishing.catalogue(c)
+    body,meta=seo.document(c,self.path,self.headers.get('Host',''))
    return self.page_response(body,'text/html',meta['status'],meta['robots'])
   if not path.startswith('/api/'):
    if path=='/':self.path='/index.html'
    return super().do_GET()
   try:
    with db() as c:
-    if cloud_state.enabled():cloud_state.sync_catalogue(c)
+    publishing.catalogue(c)
     u=self.identity(c)
+    if path.startswith('/api/media/'):
+     ident,part=path.split('/')[-2:]
+     row=c.execute("SELECT * FROM items WHERE id=? AND kind IN ('resource','gallery') AND status='published'",(ident,)).fetchone()
+     if not row:return self.reply({'error':'Indisponible'},404)
+     obj=json.loads(row['payload'])
+     if row['kind']=='resource' and obj.get('price')!=0:raise PermissionError()
+     media=obj['media'];index=int(part)
+     if not 0<=index<len(media['parts']):return self.reply({'error':'Indisponible'},404)
+     raw=media_store.read(DATA,media['uid']+'-'+str(index)+'-'+media['parts'][index])
+     self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.send_header('Content-Type','application/octet-stream');self.headers_security();self.end_headers();self.wfile.write(raw);return
     if path=='/api/bootstrap':
      # Une seule source alimente l'administration et le site public pendant
      # la migration : la base locale validée par le cabinet. Supabase est une
      # sauvegarde et ne doit pas injecter de doublons dans le catalogue.
-     items=[pack(r) for r in c.execute("SELECT * FROM items WHERE status='published' ORDER BY updated DESC")]
+     items=[pack(r) for r in c.execute("SELECT * FROM items WHERE status='published' AND kind!='settings' ORDER BY updated DESC")]
      # En production, Supabase Auth contient déjà le compte principal ;
      # ne jamais afficher l'assistant de première installation sur Vercel.
      setup=(not c.execute("SELECT 1 FROM users WHERE role='owner'").fetchone()) and not supabase_configured()
-     return self.reply({'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE})
+     return self.reply({'config':{k:publishing.setting(c,k) for k in ('slides','site','pages')},'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE})
     if path.startswith('/api/item/'):
      itemid=unquote(path.split('/')[-1]);r=c.execute('SELECT * FROM items WHERE id=?',(itemid,)).fetchone()
-     if not r or (r['status']!='published' and (not u or u['role'] not in STAFF)):return self.reply({'error':'Contenu introuvable.'},404)
+     if not r or r['kind']=='settings' or (r['status']!='published' and (not u or u['role'] not in STAFF)):return self.reply({'error':'Contenu introuvable.'},404)
      access=bool(u and (u['role'] in STAFF or c.execute('SELECT 1 FROM enrollments WHERE user_id=? AND item_id=?',(u['id'],itemid)).fetchone()))
      data=pack(r,access);data['access']=access
      if not u or u['role'] not in STAFF:
@@ -313,27 +332,9 @@ class App(SimpleHTTPRequestHandler):
      return self.reply(admin_get(c,parse_qs(urlparse(self.path).query)))
     if path=='/api/admin':
      u=self.need(c,True)
-     if cloud_state.enabled() and u['role']!='editor':cloud_state.sync_orders(c)
-     if u['role']=='editor':return self.reply({'items':[pack(r,True) for r in c.execute("SELECT * FROM items WHERE status!='unavailable' ORDER BY updated DESC")],'messages':[],'registrations':[],'newsletter':[],'orders':[],'users':[]})
-     registrations=[]
-     local_registrations=[dict(r) for r in c.execute("SELECT * FROM messages WHERE subject LIKE 'INSCRIPTION_FORMATION:%' ORDER BY created DESC")]
-     for message in local_registrations:
-      try:details=json.loads(message.get('body') or '{}')
-      except (ValueError,TypeError):details={}
-      registrations.append({**message,'details':details})
-     if supabase_configured():
-      try:
-       remote=supabase_request('/rest/v1/messages?select=id,name,email,phone,subject,body,status,created_at&subject=like.INSCRIPTION_FORMATION%25&order=created_at.desc&limit=500') or []
-       known={r['id'] for r in registrations}
-       for message in remote:
-        if message.get('id') in known:continue
-        try:details=json.loads(message.get('body') or '{}')
-        except (ValueError,TypeError):details={}
-        registrations.append({'id':message.get('id'),'name':message.get('name'),'email':message.get('email'),'phone':message.get('phone'),'subject':message.get('subject'),'body':message.get('body'),'status':message.get('status','a_contacter'),'created':message.get('created_at'),'details':details})
-      except Exception:pass
-     registrations.sort(key=lambda r:str(r.get('created') or ''),reverse=True)
-     messages=[dict(r) for r in c.execute("SELECT * FROM messages WHERE subject NOT LIKE 'INSCRIPTION_FORMATION:%' ORDER BY created DESC")]
-     return self.reply({'items':[pack(r,True) for r in c.execute("SELECT * FROM items WHERE status!='unavailable' ORDER BY updated DESC")],'messages':messages,'registrations':registrations,'newsletter':[dict(r) for r in c.execute('SELECT * FROM newsletter ORDER BY created DESC')],'orders':[dict(r) for r in c.execute('SELECT * FROM orders ORDER BY created DESC')],'users':[dict(r) for r in c.execute('SELECT id,name,email,role,created FROM users')]})
+
+     if u['role']=='editor':return self.reply({'items':[pack(r,True) for r in c.execute("SELECT * FROM items WHERE status!='unavailable' AND kind!='settings' ORDER BY updated DESC")],'messages':[],'registrations':[],'newsletter':[],'orders':[],'users':[]})
+     return self.reply({**publishing.inbox(c),'notification':publishing.setting(c,'notifications').get('recipient',os.environ.get('CONTACT_NOTIFICATION_EMAIL','lexassocies7@gmail.com')),'items':[pack(r,True) for r in c.execute("SELECT * FROM items WHERE status!='unavailable' AND kind!='settings' ORDER BY updated DESC")],'orders':[],'users':[]})
     if path.startswith('/api/file/'):
      r=c.execute('SELECT uploads.*,items.payload,items.status,items.kind FROM uploads JOIN items ON uploads.item_id=items.id WHERE uploads.id=?',(path.split('/')[-1],)).fetchone()
      if not r:return self.reply({'error':'Fichier introuvable.'},404)
@@ -363,7 +364,7 @@ class App(SimpleHTTPRequestHandler):
    if length>15*1024*1024:raise ValueError('Fichier trop volumineux (10 Mo maximum).')
    data=json.loads(self.rfile.read(length));path=urlparse(self.path).path;now=time.time()
    with db() as c:
-    if cloud_state.enabled():cloud_state.sync_catalogue(c)
+    publishing.catalogue(c)
     self.transaction=c
     if path=='/api/visit':
      visitor=self.identity(c)
@@ -418,11 +419,7 @@ class App(SimpleHTTPRequestHandler):
      itemid=clean(data.get('course_id'),120);course_title=''
      if itemid.startswith('certificate:'):
       certificate_id=itemid.split(':',1)[1]
-      certificates=json.loads((ROOT/'certificate-programs.json').read_text(encoding='utf-8'))
-      certificate=next((x for x in certificates if x.get('id')==certificate_id),None)
-      if not certificate:
-       row=c.execute("SELECT title,payload FROM items WHERE id=? AND kind='certificate' AND status='published'",(certificate_id,)).fetchone()
-       if row:certificate={'title':row['title']}
+      certificate=c.execute("SELECT title FROM items WHERE id=? AND kind='certificate' AND status='published'",(certificate_id,)).fetchone()
       if not certificate:raise ValueError('Ce certificat n’est plus disponible pour les inscriptions.')
       course_title=certificate['title']
      else:
@@ -452,19 +449,20 @@ class App(SimpleHTTPRequestHandler):
      c.commit()
      if itemid.startswith('certificate:'):
       try:
-       sent,reason=notify_candidate(name,mail,course_title)
+       sent,reason=notify_candidate(name,mail,course_title,publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
      return self.reply({'ok':True,'message':'Votre demande d’inscription est transmise. Notre équipe vous contactera pour confirmer les modalités de la formation.'})
     if path=='/api/contact':
      name=clean(data.get('name'),160);body=clean(data.get('message'));mail=email(data.get('email'))
      if not name or not body:raise ValueError('Complétez votre nom et votre message.')
-     mid=secrets.token_hex(12); phone=clean(data.get('phone'),40); subject=clean(data.get('subject'),160)
+     mid=str(uuid.uuid4()); phone=clean(data.get('phone'),40); subject=clean(data.get('subject'),160)
+     if subject.startswith('INSCRIPTION_FORMATION:'):subject='Contact : '+subject
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created) VALUES(?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now))
      if supabase_configured():
-      try: supabase_request('/rest/v1/messages','POST',{'name':name,'email':mail,'phone':phone,'subject':subject,'body':body},None)
-      except Exception: pass
-     notified,email_error=notify_contact(name,mail,phone,subject,body)
+      try: supabase_request('/rest/v1/messages','POST',{'id':mid,'name':name,'email':mail,'phone':phone,'subject':subject,'body':body},None)
+      except Exception:raise ValueError('Message non enregistré. Réessayez.')
+     notified,email_error=notify_contact(name,mail,phone,subject,body,publishing.setting(c,'notifications').get('recipient'))
      return self.reply({'ok':True,'email_sent':notified,'email_error_code':None if notified else email_error,'message':'Votre demande est enregistrée et consultable par le cabinet dans son administration.'})
     if path=='/api/newsletter':
      if not data.get('consent'):raise ValueError('Votre accord est nécessaire pour vous inscrire.')
@@ -472,7 +470,7 @@ class App(SimpleHTTPRequestHandler):
      c.execute('INSERT INTO newsletter VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET name=excluded.name,interests=excluded.interests',(mail,name,interests,now))
      if supabase_configured():
       try: supabase_request('/rest/v1/newsletter?on_conflict=email','POST',{'email':mail,'name':name,'interests':interests},None)
-      except Exception: pass
+      except Exception:raise ValueError('Abonnement non enregistré. Réessayez.')
      return self.reply({'ok':True,'message':'Votre inscription est enregistrée. Vous pourrez demander sa suppression au cabinet.'})
     u=self.need(c);uid=u['id']
     if path in ('/api/cart','/api/order'):
@@ -496,6 +494,11 @@ class App(SimpleHTTPRequestHandler):
     if path.startswith('/api/admin/'):
      if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
      u=self.need(c,True)
+     if path=='/api/admin/media':
+      return self.reply(media_store.upload(DATA,data,pdf_preview))
+     if path=='/api/admin/settings':
+      publishing.configure(c,data.get('key'),data.get('value'),u['role'])
+      return self.reply({'ok':True})
      if u['role']=='editor' and path not in ('/api/admin/item','/api/admin/upload','/api/admin/upload-remove','/api/admin/cover-upload','/api/admin/archive'):raise PermissionError('Le rôle rédacteur est limité aux contenus.')
      self.audit_actor=u;self.audit_action=path;self.audit_target=clean(data.get('id') or data.get('item_id') or data.get('item',{}).get('title'),250)
      if path=='/api/admin/order' and cloud_state.enabled():cloud_state.sync_orders(c)
@@ -513,6 +516,7 @@ class App(SimpleHTTPRequestHandler):
       return self.reply({'ok':True,'image':'/api/cover/'+name})
      if path=='/api/admin/item':
       p=data.get('item',{});itemid=clean(p.get('id'),120) or secrets.token_hex(10);title=clean(p.get('title'),250);kind=p.get('kind');status=p.get('status','draft')
+      if itemid.startswith('config-'):raise ValueError('Identifiant réservé.')
       if kind not in ('formation','document','resource','article','event','live','trainer','plan','watch','gallery','certificate','training_fields'):raise ValueError('Type de contenu invalide.')
       if kind=='training_fields':
        fields=p.get('fields')
@@ -527,12 +531,14 @@ class App(SimpleHTTPRequestHandler):
       if not title:raise ValueError('Un titre est obligatoire.')
       if status not in ('draft','published','archived'):raise ValueError('Statut invalide.')
       existing=c.execute('SELECT payload FROM items WHERE id=?',(itemid,)).fetchone()
+      p.pop('_supabase_id',None)
       if existing:
        stored=json.loads(existing['payload']);p['_attachments']=stored.get('_attachments',[])
        if stored.get('_supabase_id'):p['_supabase_id']=stored['_supabase_id']
       else:p.pop('_attachments',None)
       p['price']=None if p.get('price') is None or p.get('price')=='' else int(p['price'])
       if p['price'] is not None and p['price']<0:raise ValueError('Prix invalide.')
+      if p.get('media'):media_store.validate(p['media'],kind)
       validate_content(p)
       p['modules']=p.get('modules',[])
       for i,m in enumerate(p['modules']):
@@ -585,18 +591,18 @@ class App(SimpleHTTPRequestHandler):
      if path=='/api/admin/registration':
       rid=clean(data.get('id'),80);status=clean(data.get('status'),30);note=clean(data.get('internal_note'),3000)
       if status not in ('a_contacter','en_attente','confirmee'):raise ValueError('Choisissez un statut valide.')
-      record=c.execute("SELECT * FROM messages WHERE id=? AND subject LIKE 'INSCRIPTION_FORMATION:%'",(rid,)).fetchone()
-      if not record and not supabase_configured():raise ValueError('Inscription introuvable.')
-      try:details=json.loads(record['body'] or '{}') if record else {}
-      except (ValueError,TypeError):details={}
-      details['internal_note']=note;body=json.dumps(details,ensure_ascii=False)
-      if record:c.execute('UPDATE messages SET status=?,body=? WHERE id=?',(status,body,rid))
-      if supabase_configured():
-       try:supabase_request('/rest/v1/messages?id=eq.'+rid,'PATCH',{'status':status,'body':body},None)
-       except Exception:raise ValueError('Le suivi n’a pas pu être enregistré dans Supabase. Réessayez.') from None
+      publishing.update_registration(c,rid,status,note)
       return self.reply({'ok':True})
-     if path=='/api/admin/message':c.execute('UPDATE messages SET status=? WHERE id=?',('processed',clean(data.get('id'),120)));return self.reply({'ok':True})
-     if path=='/api/admin/newsletter-delete':c.execute('DELETE FROM newsletter WHERE email=?',(email(data.get('email')),));return self.reply({'ok':True})
+     if path=='/api/admin/message':
+      mid=clean(data.get('id'),120)
+      if supabase_configured():supabase_request('/rest/v1/messages?id=eq.'+str(uuid.UUID(mid)),'PATCH',{'status':'processed'})
+      c.execute("UPDATE messages SET status='processed' WHERE id=?",(mid,))
+      return self.reply({'ok':True})
+     if path=='/api/admin/newsletter-delete':
+      mail=email(data.get('email'))
+      if supabase_configured():supabase_request('/rest/v1/newsletter?email=eq.'+publishing.quote(mail,safe=''),'DELETE')
+      c.execute('DELETE FROM newsletter WHERE email=?',(mail,))
+      return self.reply({'ok':True})
      return self.reply({'error':'Action d’administration inconnue. Actualisez la page pour charger la dernière version.'},404)
     if path=='/api/order':
      delivery={k:clean(data.get(k),n) for k,n in [('last_name',100),('first_name',100),('phone',40),('address',1000)]}
