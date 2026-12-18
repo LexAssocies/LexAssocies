@@ -443,7 +443,7 @@ class App(SimpleHTTPRequestHandler):
      if data.get('consent') is not True:raise ValueError('Votre accord est nécessaire pour être recontacté.')
      civility=data.get('civility')
      mode=data.get('training_mode')
-     if civility not in ('Madame','Monsieur'):raise ValueError('Choisissez votre civilité.')
+     if civility not in ('Madame','Mademoiselle','Monsieur'):raise ValueError('Choisissez votre civilité.')
      if mode not in ('Présentiel','En ligne'):raise ValueError('Choisissez le type de formation.')
      profession=clean(data.get('profession'),160)
      if profession not in ['Professionnel du droit', 'Clerc de commissaire de justice', 'Juriste d’entreprise', 'Juriste en cabinet', 'Étudiant en droit', 'Autre']:raise ValueError('Choisissez votre profil professionnel.')
