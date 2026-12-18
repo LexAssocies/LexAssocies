@@ -117,7 +117,7 @@ def notify_contact(name,address,phone,subject,body,recipient=None):
  if address:message['reply_to']=address
  return send_message_email(message)
 
-def notify_candidate(name,mail,title,site=None):
+def notify_candidate(name,mail,title,mode,site=None):
  site=site or {}
  from html import escape
  if re.search(r'[,;<>\s]',mail):return False,'invalid_address'
@@ -127,18 +127,18 @@ def notify_candidate(name,mail,title,site=None):
  followup='Notre équipe vous contactera prochainement pour vous communiquer les modalités de participation et finaliser votre inscription.'
  contacts='Pour toute question, contactez-nous au '+' ou au '.join(filter(None,[site.get('phone') or '+225 05 74 44 13 75',site.get('second','+225 05 46 42 04 88')]))+'.'
  closing='Au plaisir de vous accompagner dans votre parcours professionnel.'
- text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
+ text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',f'Type de formation : {mode}',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
  html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#08162d;border-top:5px solid #ff8000">
  <img src="https://www.lexassocies.com/assets/logo-lex-associes.png" width="120" alt="LEX ASSOCIÉS">
  <p>{escape(greeting)}</p><p>{intro}</p>
- <p>{receipt} <strong style="color:#066b76">« {escape(title)} »</strong> a bien été enregistrée.</p>
+ <p>{receipt} <strong style="color:#066b76">« {escape(title)} »</strong> a bien été enregistrée.</p><p>Type de formation : {escape(mode)}</p>
  <p>{followup}</p><p>{escape(contacts)}</p><p>{closing}</p>
  <strong>L’équipe LEX ASSOCIÉS</strong><br><em>Maîtrisez la pratique juridique.</em></div>"""
  return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':site.get('email') or 'lexassocies7@gmail.com'})
 
-def notify_registration_admin(name,mail,phone,profession,title,planned):
+def notify_registration_admin(name,mail,phone,profession,title,planned,civility,mode):
  lines=['Une nouvelle demande d’inscription est à traiter.', '',
-        f'Certificat : {title}', f'Nom et prénoms : {name}', f'Téléphone : {phone}',
+        f'Certificat : {title}', f'Type de formation : {mode}', f'Civilité : {civility}', f'Nom et prénoms : {name}', f'Téléphone : {phone}',
         f'E-mail : {mail}', f'Profil professionnel : {profession}',
         f'Date d’inscription souhaitée : {planned:%d/%m/%Y}', '',
         'Retrouvez cette demande dans Administration > Inscriptions.',
@@ -441,6 +441,10 @@ class App(SimpleHTTPRequestHandler):
      if not name:raise ValueError('Indiquez votre nom complet.')
      if not re.fullmatch(r'[+0-9(). /-]{6,40}',phone) or len(re.sub(r'\D','',phone))<6:raise ValueError('Indiquez un numéro de téléphone ou WhatsApp valide.')
      if data.get('consent') is not True:raise ValueError('Votre accord est nécessaire pour être recontacté.')
+     civility=data.get('civility')
+     mode=data.get('training_mode')
+     if civility not in ('Madame','Monsieur'):raise ValueError('Choisissez votre civilité.')
+     if mode not in ('Présentiel','En ligne'):raise ValueError('Choisissez le type de formation.')
      profession=clean(data.get('profession'),160)
      if profession not in ['Professionnel du droit', 'Clerc de commissaire de justice', 'Juriste d’entreprise', 'Juriste en cabinet', 'Étudiant en droit', 'Autre']:raise ValueError('Choisissez votre profil professionnel.')
      if profession=='Autre':
@@ -455,7 +459,7 @@ class App(SimpleHTTPRequestHandler):
       if today>'2027-02-12':raise ValueError('Les inscriptions à cette session sont closes.')
       if planned.isoformat()>'2027-02-12':raise ValueError('Choisissez une date au plus tard le 12 février 2027 inclus.')
      if planned.isoformat()<today:raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
-     details={'course_id':itemid,'course_title':course_title,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
+     details={'course_id':itemid,'course_title':course_title,'civility':civility,'training_mode':mode,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
      if supabase_configured():
@@ -464,11 +468,11 @@ class App(SimpleHTTPRequestHandler):
      c.commit()
      if itemid.startswith('certificate:'):
       try:
-       sent,reason=notify_candidate(name,mail,course_title,publishing.setting(c,'site'))
+       sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
       try:
-       sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned)
+       sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned,civility,mode)
        if not sent:print('registration_admin_email',mid,reason,flush=True)
       except Exception:print('registration_admin_email',mid,'unexpected_error',flush=True)
      return self.reply({'ok':True,'message':'Votre demande d’inscription est transmise. Notre équipe vous contactera pour confirmer les modalités de la formation.'})
