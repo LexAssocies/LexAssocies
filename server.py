@@ -439,7 +439,11 @@ class App(SimpleHTTPRequestHandler):
      from datetime import date as registration_day
      try:planned=registration_day.fromisoformat(str(data.get('registration_date','')))
      except ValueError:raise ValueError('Choisissez une date d’inscription valide.') from None
-     if planned.isoformat()<time.strftime('%Y-%m-%d',time.gmtime(now)):raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
+     today=time.strftime('%Y-%m-%d',time.gmtime(now))
+     if itemid.startswith('certificate:'):
+      if today>'2027-02-12':raise ValueError('Les inscriptions à cette session sont closes.')
+      if planned.isoformat()>'2027-02-12':raise ValueError('Choisissez une date au plus tard le 12 février 2027 inclus.')
+     if planned.isoformat()<today:raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
      details={'course_id':itemid,'course_title':course_title,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
