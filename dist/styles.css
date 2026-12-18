@@ -377,3 +377,19 @@ footer{background:var(--navy)}
 body:has(#audience-consent) #whatsapp-float{bottom:auto;top:24%}
 .footer-bottom{padding-right:64px}}
 @media print{#whatsapp-float{display:none}}
+
+body:has(#registration-notice[open]){overflow:hidden}
+#registration-notice{position:fixed;inset:0;margin:auto;width:min(480px,92vw);max-height:92dvh;overflow:auto;padding:0;background:#081b35;color:#fff;border:1px solid #ffffff50;border-top:4px solid #ff8a10;border-radius:20px;box-shadow:0 24px 80px #00112866;font:inherit}
+#registration-notice::backdrop{background:#03142ac9;backdrop-filter:blur(4px)}
+.notice-photo{position:relative}
+.notice-photo img{width:100%;height:auto;display:block}
+.notice-photo:after{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(transparent,#081b35)}
+#registration-notice button{position:absolute;right:12px;top:12px;border:0;background:#071a32df;color:white;width:42px;height:42px;border-radius:50%;font-size:28px;line-height:1}
+.notice-copy{padding:4px clamp(20px,5vw,34px) 28px}
+.notice-copy>span{color:#ffc079;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.12em}
+.notice-copy h2{color:white;font-size:clamp(25px,6vw,34px);line-height:1.14;margin:10px 0 14px}
+.notice-copy p{font-size:14px;line-height:1.65;color:#e3edf6;margin:0 0 20px}
+.notice-copy a{display:flex;align-items:center;justify-content:center;gap:12px;background:#ff921f;color:#081b35;font-size:14px;font-weight:700;min-height:48px;padding:8px;border-radius:7px}
+.notice-copy a span{font-size:20px}
+.notice-copy a:hover{background:#ffb35c}
+@media(max-height:600px){.notice-photo img{height:30dvh;object-fit:cover;object-position:50% 23%}.notice-copy{padding-bottom:16px}}

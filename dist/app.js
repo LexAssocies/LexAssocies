@@ -88,7 +88,7 @@ function home(params,root=main){const homeCertificatePrograms=[...certificatePro
 
 
 <section class="section audiences"><div class="wrap two-col"><div><div class="eyebrow">À QUI NOUS NOUS ADRESSONS</div><h2>Des formations conçues pour votre insertion et votre performance</h2><p>Apprendre, se former et accéder aux outils qui accompagnent votre parcours.</p>${button('Contacter l’équipe','#/contact','outline')}</div><div class="audience-rows">${[['Étudiants','Formations pratiques en vue de l’obtention du premier stage','etudiants'],['Professionnels','Des techniques juridiques pratiques en vue de l’amélioration des performances','professionnels'],['Entreprises/cabinets','Formation des équipes, conformité et prévention des risques.','entreprises']].map(([t,p,r])=>`<a class="audience-row" href="#/${r}"><span class="icon">${icon('users')}</span><div><h3>${t}</h3><p>${p}</p></div></a>`).join('')}</div></div></section>
-<section class="section pale home-gallery"><div class="wrap">${title('','Galerie','Quelques images de nos sessions de formation.')}${galleryCards('accueil')}<div class="center">${button('Voir toute la galerie','#/galerie','outline')}</div></div></section><section class="cta"><div class="wrap"><div><h2>Un projet de formation ou un besoin juridique ?</h2><p>Notre équipe est à votre écoute pour vous accompagner.</p></div>${button('Choisir une formation','#/formations')}</div></section>`;pageCopy('accueil',root);if(root===main){applySlides();mountHeroCarousel();}}
+<section class="section pale home-gallery"><div class="wrap">${title('','Galerie','Quelques images de nos sessions de formation.')}${galleryCards('accueil')}<div class="center">${button('Voir toute la galerie','#/galerie','outline')}</div></div></section><section class="cta"><div class="wrap"><div><h2>Un projet de formation ou un besoin juridique ?</h2><p>Notre équipe est à votre écoute pour vous accompagner.</p></div>${button('Choisir une formation','#/formations')}</div></section>`;pageCopy('accueil',root);if(root===main){applySlides();mountHeroCarousel();showRegistrationNotice();}}
 function libraryBook(book){
  if(!book.media&&!/^\/(assets\/(?:ohada|ivoire)\/\d+\.pdf|api\/file\/[a-f0-9]{40})$/.test(book.pdf))return card(book);
  const url=book.media?'/bibliotheque?ouvrage='+enc(book.id):book.pdf;
@@ -262,3 +262,27 @@ document.addEventListener('change',async e=>{if(e.target.dataset.quantity){try{a
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('header details').forEach(d=>d.open=false);});
 $('#modal .close').onclick=()=>$('#modal').close();
 window.addEventListener('hashchange',render);
+
+function showRegistrationNotice(){
+ const key='lex-masterclass-2027-02';
+ if(showRegistrationNotice.shown||Date.now()>=Date.parse('2027-02-13T00:00:00Z')||!certificatePrograms.length||document.querySelector('dialog[open]'))return;
+ try{if(sessionStorage.getItem(key))return}catch{}
+ const popup=document.createElement('dialog');
+ popup.id='registration-notice';
+ popup.setAttribute('aria-labelledby','notice-title');
+ popup.innerHTML=`<div class="notice-photo"><img src="/assets/masterclass-session.png" alt="" width="1672" height="941"></div>
+ <button type="button" aria-label="Fermer l’annonce" autofocus>×</button>
+ <div class="notice-copy"><span>Session de février 2027</span>
+ <h2 id="notice-title">Les inscriptions sont ouvertes !</h2>
+ <p>Rejoignez la <strong>Masterclass de la pratique juridique</strong> à Abidjan ou en ligne. Choisissez votre certificat et inscrivez-vous jusqu’au 12 février 2027 inclus.</p>
+ <a href="/certificats">Découvrir nos certificats <span aria-hidden="true">→</span></a></div>`;
+ const dismiss=()=>popup.close();
+ popup.querySelector('button').onclick=dismiss;
+ popup.querySelector('a').onclick=dismiss;
+ popup.addEventListener('close',()=>{window.removeEventListener('hashchange',dismiss);popup.remove()},{once:true});
+ window.addEventListener('hashchange',dismiss);
+ document.body.append(popup);
+ popup.showModal();
+ showRegistrationNotice.shown=true;
+ try{sessionStorage.setItem(key,'1')}catch{}
+}
