@@ -15,7 +15,8 @@
     ],
     "image": "/assets/certificats/gestion-personnel.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -39,7 +40,8 @@
     ],
     "image": "/assets/certificats/contentieux-social.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -61,7 +63,8 @@
     ],
     "image": "/assets/certificats/actes-procedure.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -84,7 +87,8 @@
     ],
     "image": "/assets/certificats/actes-affaires.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -106,7 +110,8 @@
     ],
     "image": "/assets/certificats/constitution-entreprises.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -129,7 +134,8 @@
     ],
     "image": "/assets/certificats/injonction-payer.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
@@ -152,7 +158,8 @@
     ],
     "image": "/assets/certificats/saisie-conservatoire.webp",
     "format": "En présentiel et en ligne",
-    "public": "Étudiants en droit et professionnels du droit",
+    "public": "Professionnels du droit et étudiants en droit",
+    "fees": "Professionnels : 40 000 FCFA | Étudiants : 35 000 FCFA",
     "pedagogy": [
       "Cas pratiques",
       "Exercices de rédaction",
