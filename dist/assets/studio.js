@@ -107,11 +107,11 @@ function settingsPanel(box,d){
  });
 }
 const defaultSlides=[
- {title:'Thémis',image:'/assets/hero-slide-1.webp',position:58,mobile:61},
- {title:'Professionnels',image:'/assets/hero-slide-2.webp',position:50,mobile:52},
- {title:'Les sept modules',image:'/assets/modules-hero.webp',layout:'programme'},
- {title:'Masterclass',image:'/assets/masterclass-hero.webp',layout:'masterclass'},
- {title:'Bientôt la reprise',image:'/assets/reprise.png',layout:'reprise'}
+ {title:'Bientôt la reprise',image:'/assets/reprise.png',layout:'reprise'},
+ {title:'Maîtriser la pratique juridique',image:'/assets/masterclass-hero.webp',layout:'masterclass'},
+ {title:'Nos modules',image:'/assets/modules-hero.webp',layout:'programme'},
+ {title:'Groupe de jeunes',image:'/assets/hero-slide-2.webp',position:50,mobile:52},
+ {title:'Thémis',image:'/assets/hero-slide-1.webp',position:58,mobile:61}
 ].map(s=>({...s,enabled:true}));
 function slidesPanel(box){
  const cfg=configFor('slides'),slides=structuredClone(cfg.slides||defaultSlides);
@@ -175,12 +175,16 @@ function applySlides(){
  const name=i?'secondary':'primary';a.textContent=copy[name];
  if(/^(#\/|https:\/\/)/.test(copy[name+'Link']))a.href=copy[name+'Link'];
  });
- if(!config.slides)return;
+ const slides=config.slides||defaultSlides;
  const templates=[...container.children],dots=$('.hero-dots');
  container.replaceChildren();dots.replaceChildren();
- config.slides.filter(s=>s.enabled).forEach((s,i)=>{
+ slides.filter(s=>s.enabled).forEach((s,i)=>{
  const slide=s.layout?templates.find(t=>t.classList.contains(s.layout)).cloneNode(true):document.createElement('div');
  slide.classList.add('hero-slide');slide.classList.toggle('active',i===0);slide.setAttribute('aria-hidden',String(i!==0));
+ if(s.layout==='reprise'){
+ const text=slide.firstElementChild,body=document.createElement('div');
+ body.className='reprise-body';body.append(...text.childNodes,$('.hero-content .actions').cloneNode(true));text.replaceWith(body);
+ }
  if(!s.layout){
  slide.style.backgroundImage='url("'+s.image+'")';
  slide.classList.add('managed-photo');
