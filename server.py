@@ -136,6 +136,17 @@ def notify_candidate(name,mail,title,site=None):
  <strong>L’équipe LEX ASSOCIÉS</strong><br><em>Maîtrisez la pratique juridique.</em></div>"""
  return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':site.get('email') or 'lexassocies7@gmail.com'})
 
+def notify_registration_admin(name,mail,phone,profession,title,planned):
+ lines=['Une nouvelle demande d’inscription est à traiter.', '',
+        f'Certificat : {title}', f'Nom et prénoms : {name}', f'Téléphone : {phone}',
+        f'E-mail : {mail}', f'Profil professionnel : {profession}',
+        f'Date d’inscription souhaitée : {planned:%d/%m/%Y}', '',
+        'Retrouvez cette demande dans Administration > Inscriptions.',
+        'https://www.lexassocies.com/administration?onglet=Inscriptions']
+ message={'to':['lexassocies7@gmail.com'],'subject':'Nouvelle demande d’inscription à un certificat – LEX ASSOCIÉS','text':'\n'.join(lines)}
+ if not re.search(r'[,;<>\s]',mail):message['reply_to']=mail
+ return send_message_email(message)
+
 def send_message_email(message):
  api_key=os.environ.get('RESEND_API_KEY','').strip()
  sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
@@ -456,6 +467,10 @@ class App(SimpleHTTPRequestHandler):
        sent,reason=notify_candidate(name,mail,course_title,publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
+      try:
+       sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned)
+       if not sent:print('registration_admin_email',mid,reason,flush=True)
+      except Exception:print('registration_admin_email',mid,'unexpected_error',flush=True)
      return self.reply({'ok':True,'message':'Votre demande d’inscription est transmise. Notre équipe vous contactera pour confirmer les modalités de la formation.'})
     if path=='/api/contact':
      name=clean(data.get('name'),160);body=clean(data.get('message'));mail=email(data.get('email'))
