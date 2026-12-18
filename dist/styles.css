@@ -368,3 +368,12 @@ footer{background:var(--navy)}
 .reprise-body .btn.outline:hover{background:#066b76}
 @media(min-width:561px) and (max-width:770px){.reprise-body .btn{padding:10px;font-size:10px}}
 @media(max-width:560px){.reprise-body .actions{display:none}}
+
+#whatsapp-float{position:fixed;z-index:18;right:max(22px,env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#16b95b;border:2px solid white;box-shadow:0 4px 16px #08162d38}
+#whatsapp-float svg{width:68%;height:68%}
+#whatsapp-float:hover{background:#098b48}
+#whatsapp-float:focus-visible{outline:3px solid #ff8000;outline-offset:3px}
+@media(max-width:900px){#whatsapp-float{width:48px;height:48px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+body:has(#audience-consent) #whatsapp-float{bottom:auto;top:24%}
+.footer-bottom{padding-right:64px}}
+@media print{#whatsapp-float{display:none}}

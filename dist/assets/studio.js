@@ -2,7 +2,24 @@
 const configFor=k=>state.config?.[k]||{};
 const siteDefaults={phone:'+225 05 74 44 13 75',second:'+225 05 46 42 04 88',email:'lexassocies7@gmail.com'};
 const siteInfo=()=>({...siteDefaults,...configFor('site')});
+function floatingWhatsApp(site){
+ const digits=(site.second||site.whatsapp||'').replace(/\D/g,'');
+ let link=document.getElementById('whatsapp-float');
+ if(!digits){link?.remove();return}
+ if(!link){
+  link=document.createElement('a');
+  link.id='whatsapp-float';
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  link.title='Contacter LEX ASSOCIÉS sur WhatsApp';
+  link.setAttribute('aria-label',link.title);
+  link.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32" fill="white"><path d="M5.1 22.6a12.6 12.6 0 1 1 4.6 4.5L3 29Z" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 9c.5-.5 1.8-.6 2.1.1l1.5 3.5c.3.8-.8 1.6-1.3 2.3-.4.6 1.7 3.6 5 4.8.6.2 1.5-1.5 1.9-1.9.3-.3.6-.3 1-.1l3.1 1.5c.8.4.4 2.2-.4 3-1.1 1.1-2.8 1.6-5.6.5C12 20.4 6.1 13.3 11 9Z"/></svg>';
+  document.body.append(link);
+ }
+ link.href='https://wa.me/'+(digits.length===10?'225':'')+digits;
+}
 function applyBrand(){
+ floatingWhatsApp(siteInfo());
  const s=siteInfo();
  if(s.logo)$$('.logo img,.footer-logo').forEach(el=>el.src=s.logo);
  if(s.favicon)$('link[rel=icon]').href=s.favicon;
