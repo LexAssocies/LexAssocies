@@ -388,7 +388,7 @@ body:has(#registration-notice[open]){overflow:hidden}
 .notice-copy{padding:4px clamp(20px,5vw,34px) 28px}
 .notice-copy>span{color:#ffc079;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.12em}
 .notice-copy h2{color:white;font-size:clamp(25px,6vw,34px);line-height:1.14;margin:10px 0 14px}
-.notice-copy p{font-size:14px;line-height:1.65;color:#e3edf6;margin:0 0 20px}
+.notice-copy p{text-align:justify;hyphens:auto;-webkit-hyphens:auto;font-size:14px;line-height:1.65;color:#e3edf6;margin:0 0 20px}
 .notice-copy a{display:flex;align-items:center;justify-content:center;gap:12px;background:#ff921f;color:#081b35;font-size:14px;font-weight:700;min-height:48px;padding:8px;border-radius:7px}
 .notice-copy a span{font-size:20px}
 .notice-copy a:hover{background:#ffb35c}
