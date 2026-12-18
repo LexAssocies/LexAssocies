@@ -1,6 +1,6 @@
 /* Shared presentation and publishing tools */
 const configFor=k=>state.config?.[k]||{};
-const siteDefaults={phone:'+225 05 74 44 13 75',second:'+225 05 46 42 04 88',email:'lexassocies7@gmail.com'};
+const siteDefaults={phone:'+225 05 46 42 04 88',second:'+225 05 74 44 13 75',email:'lexassocies7@gmail.com'};
 const siteInfo=()=>({...siteDefaults,...configFor('site')});
 function floatingWhatsApp(site){
  const digits=(site.second||site.whatsapp||'').replace(/\D/g,'');

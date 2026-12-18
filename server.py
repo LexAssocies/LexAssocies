@@ -125,7 +125,9 @@ def notify_candidate(name,mail,title,mode,site=None):
  intro='Nous vous remercions pour votre confiance et l’intérêt que vous portez à LEX ASSOCIÉS.'
  receipt='Votre demande d’inscription au certificat'
  followup='Notre équipe vous contactera prochainement pour vous communiquer les modalités de participation et finaliser votre inscription.'
- contacts='Pour toute question, contactez-nous au '+' ou au '.join(filter(None,[site.get('phone') or '+225 05 74 44 13 75',site.get('second','+225 05 46 42 04 88')]))+'.'
+ phone=site.get('phone') or '+225 05 46 42 04 88'
+ whatsapp=site.get('second','+225 05 74 44 13 75')
+ contacts=f'Pour toute question, appelez-nous au {phone}'+(f' ou écrivez-nous sur WhatsApp au {whatsapp}' if whatsapp else '')+'.'
  closing='Au plaisir de vous accompagner dans votre parcours professionnel.'
  text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',f'Type de formation : {mode}',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
  html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#08162d;border-top:5px solid #ff8000">
