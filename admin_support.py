@@ -26,6 +26,10 @@ def validate_content(p):
  if p.get('kind')=='resource' and p.get('category') not in TAXONOMY['bibliotheque']:
   raise ValueError('Choisissez une catégorie pour cet ouvrage.')
  if p.get('kind')=='certificate':
+  if 'professional_fee' in p or 'student_fee' in p:
+   pro,student=p.get('professional_fee'),p.get('student_fee')
+   if any(type(v) is not int or not 0<=v<=9007199254740991 for v in (pro,student)):raise ValueError('Indiquez deux tarifs entiers et positifs ou nuls.')
+   p['fees']=f'Professionnels : {pro:,} FCFA | Étudiants : {student:,} FCFA'.replace(',',' ')
   if not str(p.get('summary','')).strip():raise ValueError('Ajoutez une description courte au certificat.')
   objectives=p.get('objectives',[])
   if not isinstance(objectives,list) or not objectives or len(objectives)>30 or any(not isinstance(x,str) or not x.strip() for x in objectives):raise ValueError('Ajoutez entre 1 et 30 objectifs valides.')
