@@ -193,7 +193,7 @@ footer{background:var(--navy)}
 .masterclass strong{display:block;font-size:1.9em;margin:.45em 0;text-transform:none}
 .masterclass span{color:#33d6dc;text-transform:none;font-size:.85em}
 @media(min-width:561px){
-.hero:has(.active:is(.programme,.masterclass)) .wrap{visibility:hidden}
+.hero:has(.active:is(.programme,.masterclass,.reprise)) .wrap{visibility:hidden}
 .hero-slide.masterclass{padding-bottom:65px}
 }
 @media(max-width:850px){
@@ -212,9 +212,9 @@ footer{background:var(--navy)}
 }
 
 @media(min-width:561px){
-.hero:has(.active:is(.programme,.masterclass)) .wrap{pointer-events:none}
-.hero:has(.active:is(.programme,.masterclass)) .hero-slides{z-index:2}
-.hero-slide:is(.programme,.masterclass).active{z-index:1}
+.hero:has(.active:is(.programme,.masterclass,.reprise)) .wrap{pointer-events:none}
+.hero:has(.active:is(.programme,.masterclass,.reprise)) .hero-slides{z-index:2}
+.hero-slide:is(.programme,.masterclass,.reprise).active{z-index:1}
 .masterclass .btn{display:block;width:fit-content;margin-top:18px}
 }
 .programme a{color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -351,3 +351,14 @@ footer{background:var(--navy)}
 .help-page [hidden]{display:none}
 .help-page,.help-row{overflow-wrap:anywhere}
 @media(max-width:560px){.help-page aside .actions{display:grid}.help-groups summary{font-size:14px}.help-page .library-search{padding-inline:9px;gap:6px}.help-page .library-search button{font-size:13px}}
+
+.hero-slide.reprise{display:flex;align-items:center;background-image:linear-gradient(90deg,#00152bd9,#00152b99 47%,transparent 79%),url('/assets/reprise.png')}
+.reprise>a{display:block;color:white;margin-left:7%;width:58%;line-height:1.2;font-size:clamp(14px,1.55vw,26px)}
+.reprise span,.reprise b,.reprise strong{display:block;text-transform:uppercase;font-weight:700}
+.reprise strong{font-size:clamp(30px,5vw,96px);letter-spacing:-.04em;color:#23e4ef;margin:.12em 0 .35em}
+.reprise b{color:#ff982e;font-size:.82em;letter-spacing:.1em}
+.reprise ul{display:grid;grid-template-columns:1fr 1fr;gap:.8em;margin:1em 0 0;padding:0;font-size:clamp(12px,1.12vw,20px);font-weight:500}
+.reprise li{display:flex;align-items:center;gap:.6em}
+.reprise svg{width:1.45em;height:1.45em;color:#ff982e;flex:none}
+@media(max-width:900px){.reprise>a{width:78%;margin-left:5%}.hero-slide.reprise{background-image:linear-gradient(90deg,#00152bec,#00152ba3 72%,#00152b38),url('/assets/reprise.png')}}
+@media(max-width:560px){.reprise>a{width:93%;margin-left:4%;font-size:clamp(11px,3.1vw,15px)}.reprise strong{font-size:7vw}.reprise ul{font-size:clamp(10px,2.68vw,13px);grid-template-columns:44% 56%;gap:.52em 0}.reprise li{gap:.35em}.reprise svg{width:1.15em;height:1.15em}}

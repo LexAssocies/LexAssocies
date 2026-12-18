@@ -110,7 +110,8 @@ const defaultSlides=[
  {title:'Thémis',image:'/assets/hero-slide-1.webp',position:58,mobile:61},
  {title:'Professionnels',image:'/assets/hero-slide-2.webp',position:50,mobile:52},
  {title:'Les sept modules',image:'/assets/modules-hero.webp',layout:'programme'},
- {title:'Masterclass',image:'/assets/masterclass-hero.webp',layout:'masterclass'}
+ {title:'Masterclass',image:'/assets/masterclass-hero.webp',layout:'masterclass'},
+ {title:'Bientôt la reprise',image:'/assets/reprise.png',layout:'reprise'}
 ].map(s=>({...s,enabled:true}));
 function slidesPanel(box){
  const cfg=configFor('slides'),slides=structuredClone(cfg.slides||defaultSlides);

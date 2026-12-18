@@ -35,7 +35,7 @@ def configure(c,key,value,role):
         if not isinstance(slides,list) or not any(isinstance(s,dict) and s.get('enabled') for s in slides):raise ValueError('Gardez une diapositive active.')
         if not 2<=float(value.get('seconds',5))<=60:raise ValueError('Durée invalide.')
         for s in slides:
-            if not isinstance(s,dict) or s.get('layout') not in (None,'programme','masterclass') or not re.fullmatch(r'/(assets/[\w.-]+|api/cover/[a-f0-9]{40}\.(png|jpg|webp))',s.get('image','')):raise ValueError('Image invalide.')
+            if not isinstance(s,dict) or s.get('layout') not in (None,'programme','masterclass','reprise') or not re.fullmatch(r'/(assets/[\w.-]+|api/cover/[a-f0-9]{40}\.(png|jpg|webp))',s.get('image','')):raise ValueError('Image invalide.')
 
     status='draft' if key=='notifications' else 'published'
     ident='config-'+key
