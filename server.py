@@ -117,26 +117,57 @@ def notify_contact(name,address,phone,subject,body,recipient=None):
  if address:message['reply_to']=address
  return send_message_email(message)
 
-def notify_candidate(name,mail,title,mode,site=None):
- site=site or {}
+def certificate_fee(cert,student):
+ key='student_fee' if student else 'professional_fee'
+ if key in cert:
+  value=cert[key]
+  return value if type(value) is int and value>=0 else None
+ label='Étudiants' if student else 'Professionnels'
+ match=re.search(r'(?:^|\|)\s*'+label+r'\s*:\s*([0-9][0-9\s]*)FCFA\s*(?:\||$)',cert.get('fees') or '',re.I)
+ return int(''.join(match[1].split())) if match else None
+
+def notify_candidate(name,mail,title,mode,profession,cert,site=None):
  from html import escape
  if re.search(r'[,;<>\s]',mail):return False,'invalid_address'
+ site=site or {}
+ student=profession=='Étudiant en droit'
+ other=profession.startswith('Autre')
+ profile=profession if other else ('Étudiant' if student else 'Professionnel')
+ fee=None if other else certificate_fee(cert,student)
+ rows=[('Certificat',title),('Profil',profile),('Session',cert.get('session') or 'À confirmer'),
+       ('Durée',cert.get('training_duration') or '6 heures en 2 séances'),('Type de formation',mode),
+       ('Lieu','À distance' if mode=='En ligne' else cert.get('venue') or 'Riviera Palmeraie, Ma Brioche d’Or')]
+ heading='Votre inscription est enregistrée !'
  greeting=f'Bonjour {name},'
- intro='Nous vous remercions pour votre confiance et l’intérêt que vous portez à LEX ASSOCIÉS.'
- receipt='Votre demande d’inscription au certificat'
- followup='Notre équipe vous contactera prochainement pour vous communiquer les modalités de participation et finaliser votre inscription.'
- phone=site.get('phone') or '+225 05 46 42 04 88'
- whatsapp=site.get('second','+225 05 74 44 13 75')
- contacts=f'Pour toute question, appelez-nous au {phone}'+(f' ou écrivez-nous sur WhatsApp au {whatsapp}' if whatsapp else '')+'.'
- closing='Au plaisir de vous accompagner dans votre parcours professionnel.'
- text='\n\n'.join([greeting,intro,f'{receipt} « {title} » a bien été enregistrée.',f'Type de formation : {mode}',followup,contacts,closing,'L’équipe LEX ASSOCIÉS\nMaîtrisez la pratique juridique.'])
- html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#08162d;border-top:5px solid #ff8000">
- <img src="https://www.lexassocies.com/assets/logo-lex-associes.png" width="120" alt="LEX ASSOCIÉS">
- <p>{escape(greeting)}</p><p>{intro}</p>
- <p>{receipt} <strong style="color:#066b76">« {escape(title)} »</strong> a bien été enregistrée.</p><p>Type de formation : {escape(mode)}</p>
- <p>{followup}</p><p>{escape(contacts)}</p><p>{closing}</p>
- <strong>L’équipe LEX ASSOCIÉS</strong><br><em>Maîtrisez la pratique juridique.</em></div>"""
- return send_message_email({'to':[mail],'subject':'Confirmation de votre demande d’inscription – LEX ASSOCIÉS','text':text,'html':html,'reply_to':site.get('email') or 'lexassocies7@gmail.com'})
+ intro='Nous avons le plaisir de vous confirmer l’enregistrement de votre demande d’inscription à la Masterclass de la pratique juridique organisée par LEX ASSOCIÉS.'
+ recap='Récapitulatif de votre inscription'
+ action='Finalisez votre inscription'
+ subject='Confirmation de votre inscription'
+ if fee:
+  subject+=' et invitation au paiement'
+  amount=f'{fee:,}'.replace(',',' ')
+  payment=['Afin de confirmer définitivement votre participation, nous vous invitons à procéder au règlement de la totalité des frais de formation.',
+           f'Montant à régler : {amount} FCFA','Numéro de paiement : 05 74 44 13 75','Moyens de paiement : Wave et Mobile Money',
+           'Dès la validation de votre paiement, vous recevrez un email de confirmation définitive de votre inscription ainsi que les informations complémentaires relatives au déroulement de la formation.']
+  note='En cas de non-réception de mail après votre paiement, veuillez contacter le numéro de paiement sus-indiqué pour la prise en compte de votre inscription.'
+ else:
+  payment=['Cette formation est gratuite.' if fee==0 else 'Veuillez contacter notre équipe au 05 74 44 13 75 pour confirmer le tarif applicable avant tout paiement.']
+  note=''
+ closing='Nous vous remercions pour votre confiance et nous réjouissons de vous accueillir prochainement parmi nos auditeurs.'
+ signature='Cordialement,\nL’équipe LEX ASSOCIÉS\nInstitut de formation à la pratique juridique'
+ text='\n\n'.join([heading,greeting,intro,recap,'\n'.join(f'{k} : {v}' for k,v in rows),action,*payment,closing,signature])
+ table=''.join(f'<tr><th align="left" style="color:#066b76">{k}</th><td>{escape(str(v))}</td></tr>' for k,v in rows)
+ box=''.join('<p>'+(f'<strong>{line}</strong>' if i in (1,2,3) else line)+'</p>' for i,line in enumerate(payment))
+ html=f"""<div lang="fr" style="max-width:560px;margin:auto;padding:20px;font:16px/1.55 Arial,sans-serif;color:#08162d">
+ <div style="text-align:center;border-bottom:3px solid #067681"><img src="https://www.lexassocies.com/assets/logo-lex-associes.png" width="120" alt="LEX ASSOCIÉS"></div>
+ <h1 style="color:#066b76;font-size:24px">{heading}</h1><p>{escape(greeting)}</p><p>{intro}</p>
+ <h2 style="font-size:18px">{recap}</h2><table width="100%" cellpadding="8" style="background:#f3f6f8;font-size:15px">{table}</table>
+ <div style="margin-top:20px;padding:8px 16px;background:#fff5e7;border-left:4px solid #ff8000"><h2 style="font-size:19px;color:#066b76">{action}</h2>{box}</div>
+ <p>{closing}</p><p>{signature.replace(chr(10),'<br>')}</p>"""
+ if note:
+  text+='\n\nIMPORTANT\n'+note
+  html+=f'<p style="border-top:1px solid #ddd;padding-top:14px"><strong>IMPORTANT</strong><br>{note}</p>'
+ return send_message_email({'to':[mail],'subject':subject+' – LEX ASSOCIÉS','text':text,'html':html+'</div>','reply_to':site.get('email') or 'lexassocies7@gmail.com'})
 
 def notify_registration_admin(name,mail,phone,profession,title,planned,civility,mode):
  lines=['Une nouvelle demande d’inscription est à traiter.', '',
@@ -432,7 +463,7 @@ class App(SimpleHTTPRequestHandler):
      itemid=clean(data.get('course_id'),120);course_title=''
      if itemid.startswith('certificate:'):
       certificate_id=itemid.split(':',1)[1]
-      certificate=c.execute("SELECT title FROM items WHERE id=? AND kind='certificate' AND status='published'",(certificate_id,)).fetchone()
+      certificate=c.execute("SELECT title,payload FROM items WHERE id=? AND kind='certificate' AND status='published'",(certificate_id,)).fetchone()
       if not certificate:raise ValueError('Ce certificat n’est plus disponible pour les inscriptions.')
       course_title=certificate['title']
      else:
@@ -470,7 +501,7 @@ class App(SimpleHTTPRequestHandler):
      c.commit()
      if itemid.startswith('certificate:'):
       try:
-       sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,publishing.setting(c,'site'))
+       sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,profession,json.loads(certificate['payload']),publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
       try:
