@@ -1,0 +1,23 @@
+name: Rappels des séances
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: lex-training
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Traiter les notifications arrivées à échéance
+        env:
+          TOKEN: ${{ secrets.LEX_TRAINING_TICK }}
+        run: |
+          set -eu
+          for n in {1..20}; do
+            result=$(curl -fsS --max-time 90 -H "X-Lex-Tick: $TOKEN" -H "Origin: https://www.lexassocies.com" -H "Content-Type: application/json" -d '{}' 'https://www.lexassocies.com/api/training-tick?__path=%2Fapi%2Ftraining-tick')
+            echo "$result" | jq -e '.failed == 0' >/dev/null
+            if echo "$result" | jq -e '.remaining == 0' >/dev/null; then exit 0; fi
+          done
+          exit 1

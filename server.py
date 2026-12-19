@@ -11,9 +11,10 @@ DATA=Path(os.environ.get('LEX_DATA_DIR', '/tmp/lex-associes-data' if os.environ.
 DATA.mkdir(parents=True,exist_ok=True)
 (DATA/'files').mkdir(exist_ok=True)
 PORT=int(os.environ.get('LEX_PORT','4180'))
-RELEASE='20261217-admin'
+RELEASE='lex-training-1'
 from security import STAFF, initialize_security, suspended, audit, get_security, account_action, recover
 from admin_support import initialize_admin, admin_get, admin_post, track_visit, validate_content
+import training
 import seo
 import cloud_state
 import publishing
@@ -185,8 +186,10 @@ def send_message_email(message):
  sender=os.environ.get('RESEND_FROM_EMAIL','').strip()
  if not api_key:return False,'missing_api_key'
  if not sender:return False,'missing_from_email'
+ event=message.pop('_key',None)
  message['from']=sender
  request=Request('https://api.resend.com/emails',data=json.dumps(message).encode('utf-8'),headers={'User-Agent':'LexAssocies/1.0','Authorization':f'Bearer {api_key}','Content-Type':'application/json'},method='POST')
+ if event:request.add_header("Idempotency-Key",event)
  try:
   with urlopen(request,timeout=8) as response:
    if 200<=response.status<300:return True,'sent'
@@ -273,6 +276,18 @@ class App(SimpleHTTPRequestHandler):
  def do_GET(self):
   if not self.allowed_host():return self.reply({'error':'Hôte non autorisé.'},403)
   path=urlparse(self.path).path
+  if path.startswith('/api/receipt/'):
+   try:
+    _,_,_,rid,token=path.split('/')
+    rid=str(uuid.UUID(rid))
+    if not hmac.compare_digest(token,training.signature(rid)):raise ValueError()
+    with db() as c:
+     paid=training.read(c)[training.key('paid',rid)]
+     raw=training.receipt(paid)
+   except Exception:return self.reply({'error':'Reçu indisponible.'},404)
+   self.send_response(200);self.send_header('Content-Type','application/pdf');self.send_header('Cache-Control','private,no-store')
+   self.send_header('Content-Disposition','attachment; filename="'+paid['number']+'.pdf"');self.send_header('Content-Length',str(len(raw)))
+   self.headers_security();self.end_headers();self.wfile.write(raw);return
   if path.startswith('/api/cover/'):
    name=path.rsplit('/',1)[-1]
    if not re.fullmatch(r'[a-f0-9]{40}\.(png|jpg|webp)',name):return self.reply({'error':'Image introuvable.'},404)
@@ -407,6 +422,10 @@ class App(SimpleHTTPRequestHandler):
    length=int(self.headers.get('Content-Length','0'))
    if length>15*1024*1024:raise ValueError('Fichier trop volumineux (10 Mo maximum).')
    data=json.loads(self.rfile.read(length));path=urlparse(self.path).path;now=time.time()
+   if path=='/api/training-tick':
+    token=self.headers.get('X-Lex-Tick','')
+    if not token or not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(),training.TICK):raise PermissionError('Accès refusé.')
+    with db() as c:return self.reply(training.tick(c,send_message_email))
    with db() as c:
     publishing.catalogue(c)
     self.transaction=c
@@ -493,6 +512,8 @@ class App(SimpleHTTPRequestHandler):
       if planned.isoformat()>'2027-02-12':raise ValueError('Choisissez une date au plus tard le 12 février 2027 inclus.')
      if planned.isoformat()<today:raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
      details={'course_id':itemid,'course_title':course_title,'civility':civility,'training_mode':mode,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
+     if itemid.startswith('certificate:'):
+      details['offer']=training.snapshot(json.loads(certificate['payload']),profession,certificate_fee)
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
      if supabase_configured():
@@ -500,10 +521,15 @@ class App(SimpleHTTPRequestHandler):
       except Exception:raise ValueError('La demande n’a pas pu être enregistrée. Réessayez dans quelques instants.') from None
      c.commit()
      if itemid.startswith('certificate:'):
+      sent,reason=False,'unexpected_error'
       try:
        sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,profession,json.loads(certificate['payload']),publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
+      try:
+       if not cloud_state.enabled():training.read(c)
+       training.store(c,{training.key('initial',mid):dict(type='mail',rid=mid,kind='initial',at=training.now().isoformat(),ok=sent,result=reason)})
+      except Exception:print('candidate_log_failed',mid,flush=True)
       try:
        sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned,civility,mode)
        if not sent:print('registration_admin_email',mid,reason,flush=True)
@@ -557,6 +583,9 @@ class App(SimpleHTTPRequestHandler):
       return self.reply({'ok':True})
      if u['role']=='editor' and path not in ('/api/admin/item','/api/admin/upload','/api/admin/upload-remove','/api/admin/cover-upload','/api/admin/archive'):raise PermissionError('Le rôle rédacteur est limité aux contenus.')
      self.audit_actor=u;self.audit_action=path;self.audit_target=clean(data.get('id') or data.get('item_id') or data.get('item',{}).get('title'),250)
+     if path=='/api/admin/training':
+      self.audit_action+='/' + clean(data.get('action'),30)
+      return self.reply(training.handle(c,data,u['id'],certificate_fee,send_message_email))
      if path=='/api/admin/order' and cloud_state.enabled():cloud_state.sync_orders(c)
      handled=admin_post(c,path,data,uid,now)
      if handled is not None:return self.reply(handled)

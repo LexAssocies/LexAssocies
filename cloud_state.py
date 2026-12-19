@@ -44,7 +44,7 @@ def sync_catalogue(c):
     rows = []
     offset = 0
     while True:
-        batch = remote.request('/rest/v1/contents?select=*&order=id&limit=1000&offset=' + str(offset)) or []
+        batch = remote.request('/rest/v1/contents?kind=neq.training_private&select=*&order=id&limit=1000&offset=' + str(offset)) or []
         rows.extend(batch)
         if len(batch) < 1000:
             break

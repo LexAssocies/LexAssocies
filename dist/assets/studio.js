@@ -318,7 +318,7 @@ function studioList(box,d,kind){
 }
 function studioTabs(){
  const content=['Carrousel','Domaines','Certificats','Bibliothèque','Boutique','Galerie','Pages du site','FAQ'];
- return [...(state.user.role==='editor'?content:['Tableau de bord',...content,'Inscriptions','Commandes','Newsletter','Demandes','Paramètres']),...(state.user.role==='owner'?['Utilisateurs']:[]),'Corbeille','Mon profil'];
+ return [...(state.user.role==='editor'?content:['Tableau de bord',...content,'Inscriptions','Sessions de formation','Commandes','Newsletter','Demandes','Paramètres']),...(state.user.role==='owner'?['Utilisateurs']:[]),'Corbeille','Mon profil'];
 }
 function dashboardLinks(box,d,stats){
  const count=k=>d.items.filter(i=>!i.demo&&i.status==='published'&&i.kind===k).length;
