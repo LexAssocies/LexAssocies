@@ -89,6 +89,11 @@ def pack(row,full=False):
   for m in p.get('modules',[]):
    m.pop('body',None);m.pop('video',None);m.pop('quiz',None);m.pop('exercise',None);m.pop('correction',None)
  return p
+def bootstrap_payload(c,u):
+ items=[pack(r) for r in c.execute("SELECT * FROM items WHERE status='published' AND kind!='settings' ORDER BY updated DESC")]
+ setup=(not c.execute("SELECT 1 FROM users WHERE role='owner'").fetchone()) and not supabase_configured()
+ return {'config':{k:publishing.setting(c,k) for k in ('slides','site','pages')},'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE}
+
 def remote_items():
  """Read published content from Supabase when it has been populated."""
  if not supabase_configured(): return []
@@ -313,8 +318,12 @@ class App(SimpleHTTPRequestHandler):
    self.send_response(301);self.send_header('Location','/');self.end_headers();return
   if not path.startswith('/api/') and (path=='/' or not Path(path).suffix):
    with db() as c:
-    if path.lstrip('/').split('/')[0] in (*seo.KINDS,'certificats','contenu'):publishing.catalogue(c)
+    catalog_page=path.strip('/') in (*seo.KINDS,'certificats') or path.startswith('/contenu/')
+    if catalog_page:publishing.catalogue(c)
     body,meta=seo.document(c,self.path,self.headers.get('Host',''))
+    if catalog_page and cloud_state.enabled() and not re.search(r'(?:^|; *)lex_(cloud|supabase|session)=',self.headers.get('Cookie','')):
+     payload=json.dumps(bootstrap_payload(c,None),ensure_ascii=True).replace('<',chr(92)+'u003c')
+     body=body.replace('window.lexBootstrap=window.lexBootstrap||fetch','window.lexBootstrap='+payload+';window.lexBootstrap=window.lexBootstrap||fetch',1)
    return self.page_response(body,'text/html',meta['status'],meta['robots'])
   if not path.startswith('/api/'):
    if path=='/':self.path='/index.html'
@@ -337,11 +346,7 @@ class App(SimpleHTTPRequestHandler):
      # Une seule source alimente l'administration et le site public pendant
      # la migration : la base locale validée par le cabinet. Supabase est une
      # sauvegarde et ne doit pas injecter de doublons dans le catalogue.
-     items=[pack(r) for r in c.execute("SELECT * FROM items WHERE status='published' AND kind!='settings' ORDER BY updated DESC")]
-     # En production, Supabase Auth contient déjà le compte principal ;
-     # ne jamais afficher l'assistant de première installation sur Vercel.
-     setup=(not c.execute("SELECT 1 FROM users WHERE role='owner'").fetchone()) and not supabase_configured()
-     return self.reply({'config':{k:publishing.setting(c,k) for k in ('slides','site','pages')},'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE})
+     return self.reply(bootstrap_payload(c,u))
     if path.startswith('/api/item/'):
      itemid=unquote(path.split('/')[-1]);r=c.execute('SELECT * FROM items WHERE id=?',(itemid,)).fetchone()
      if not r or r['kind']=='settings' or (r['status']!='published' and (not u or u['role'] not in STAFF)):return self.reply({'error':'Contenu introuvable.'},404)
