@@ -44,6 +44,20 @@ def snapshot(cert,profession,fee):
     return dict(session=cert.get('session') or 'À confirmer',venue=cert.get('venue') or 'Riviera Palmeraie, Ma Brioche d’Or',
                 amount=None if profession.startswith('Autre') or not profession else fee(cert,profession=='Étudiant en droit'))
 
+WARNING="L’auditeur doit régler la totalité du reliquat avant le début de la formation. À défaut, son inscription ne sera pas validée."
+
+def ledger(records,rid):
+    # Immutable instalments, including the original single-payment record.
+    entries=[]
+    while True:
+        entry=records.get(payment_key(rid,len(entries)))
+        if not entry:return entries
+        entries.append(entry)
+        if not entry.get('balance'):return entries
+
+def payment_key(rid,index):
+    return key('paid',rid) if not index else key('instalment',rid,index)
+
 def participants(c,records,fee):
     certs={r['id']:json.loads(r['payload']) for r in c.execute("SELECT id,payload FROM items WHERE kind='certificate'")}
     result={}
@@ -53,7 +67,8 @@ def participants(c,records,fee):
         rid=r['id']
         cid=x['course_id'][12:]
         info=x.get('offer') or snapshot(certs.get(cid,{}),x.get('profession') or '',fee)
-        paid=records.get(key('paid',rid))
+        entries=ledger(records,rid)
+        paid=entries[-1] if entries else None
         result[rid]=paid or dict(**info,id=rid,cid=cid,name=r['name'],email=r['email'],phone=r['phone'],
             title=x.get('course_title',''),mode=x.get('training_mode',''),profile=x.get('profession',''),civility=x.get('civility',''))
     return result
@@ -72,16 +87,29 @@ def receipt(p):
     doc.drawRightString(549,722,p['number'])
     doc.setStrokeColorRGB(1,.5,0)
     doc.line(46,690,549,690)
-    y=645
+    y=655
     for label,value in [('Participant',p['name']),('Certificat',p['title']),('Session',p['session']),('Participation',p['mode']),
-                        ('Date de paiement',p['date']),('Moyen',p['method']),('Référence',p['reference']),('Montant reçu',money(p['amount']))]:
-        doc.setFont('Helvetica-Bold',12)
+                        ('Date de paiement',p['date']),('Moyen',p['method']),('Référence',p['reference']),('Profil',p.get('profile') or 'Non précisé'),
+                        ('Frais de formation',money(p['amount'])),('Versements antérieurs',money(p.get('prior',0))),
+                        ('Ce versement',money(p.get('received',p['amount']))),('Total versé',money(p['amount']-p.get('balance',0))),
+                        ('Reliquat à régler',money(p.get('balance',0)))]:
+        if label=='Reliquat à régler' and p.get('balance'):doc.setFillColorRGB(.68,.24,0)
+        doc.setFont('Helvetica-Bold',11)
         doc.drawString(46,y,label)
         doc.setFont('Helvetica',12)
-        for line in simpleSplit(value,'Helvetica',12,360):
+        size=12
+        while size>6 and any(doc.stringWidth(v,'Helvetica',size)>358 or len(simpleSplit(value,'Helvetica',size,358))>2 for v in simpleSplit(value,'Helvetica',size,358)):size-=1
+        doc.setFont('Helvetica',size)
+        for line in simpleSplit(value,'Helvetica',size,358):
             doc.drawString(185,y,line)
-            y-=18
-        y-=24
+            y-=15
+        y-=13
+    if p.get('balance'):
+        doc.setFont('Helvetica-Bold',11)
+        for i,line in enumerate(simpleSplit('IMPORTANT – '+WARNING,'Helvetica-Bold',11,503)):
+            doc.drawString(46,160-i*15,line)
+    doc.setFillColorRGB(.02,.42,.46)
+    doc.setFont('Helvetica',12)
     doc.saveState()
     doc.setFont('Helvetica-Oblique',13)
     doc.drawCentredString(595/2,105,'Merci pour votre aimable paiement, à très bientôt.')
@@ -127,21 +155,31 @@ def calendar(p,plan,slots,place):
 def mail(p,plan,kind,slot=None):
     online=p['mode']=='En ligne'
     place=((plan or {}).get('link') or 'À distance · lien à venir') if online else (plan or p)['venue']
-    title={'payment':'Votre paiement est confirmé','programme':'Votre programme de formation est disponible','reminder':'Rappel de votre prochaine séance'}[kind]
+    title={'advance':'Confirmation de réception de votre avance','balance':'Rappel du reliquat de votre formation','payment':'Votre paiement est confirmé','programme':'Votre programme de formation est disponible','reminder':'Rappel de votre prochaine séance'}[kind]
     hello='Bonjour '+(p['civility']+' '+p['name']).strip()+','
     rows=[('Certificat',p['title']),('Session',p['session']),('Participation',p['mode']),('Lieu ou accès',place)]
     attachments=[]
     def attach(name,content):
         attachments.append(dict(filename=name,content=base64.b64encode(content).decode()))
     url=''
-    if kind=='payment':
-        intro=f"Nous avons reçu votre paiement de {money(p['amount'])} par {p['method']}. Votre inscription est confirmée. Votre reçu n° {p['number']} est joint à ce mail."
+    if kind in ('payment','advance','balance'):
+        rows.extend([('Frais de formation',money(p['amount'])),('Total versé',money(p['amount']-p.get('balance',0))),('Reliquat',money(p.get('balance',0)))])
+    if kind in ('advance','balance'):
+        rows=[r for r in rows if r[0]!='Lieu ou accès']
+        intro=(f"Nous avons reçu votre versement de {money(p['received'])} par {p['method']}. Votre reçu est joint à ce mail." if kind=='advance' else
+               'Votre formation commence le '+start(plan['slots'][0]).strftime('%d/%m/%Y à %H:%M')+' (heure d’Abidjan).')
+        intro+=' '+WARNING+' Paiement par Wave ou Mobile Money au 05 74 44 13 75.'
+        if kind=='advance':attach(p['number']+'.pdf',receipt(p))
+    elif kind=='payment':
+        intro=f"Nous avons reçu votre paiement de {money(p.get('received',p['amount']))} par {p['method']}. Votre inscription est confirmée. Votre reçu n° {p['number']} est joint à ce mail."
         attach(p['number']+'.pdf',receipt(p))
         if cloud_state.enabled():
-            url='https://www.lexassocies.com/api/receipt/'+p['id']+'/'+signature(p['id'])
+            target=p['id']+('~'+str(p['index']) if p.get('index') else '')
+            url='https://www.lexassocies.com/api/receipt/'+target+'/'+signature(target)
     else:
         intro='Voici le programme à jour de votre formation.' if not slot else 'Nous vous rappelons la date et les horaires de votre prochaine séance.'
-    if plan:
+    if kind in ('advance','balance'):pass
+    elif plan:
         slots=[slot] if slot else plan['slots']
         for s in slots:
             rows.append((start(s).strftime('%d/%m/%Y'),s['start']+' – '+s['end']+' (heure d’Abidjan)'))
@@ -163,13 +201,15 @@ def plan_for(records,p):
 
 def deliver(c,records,p,kind,send,slot=None,manual=False):
     plan=plan_for(records,p)
-    if kind!='payment' and not plan:raise ValueError('Aucune date publiée.')
+    if p.get('balance') and kind not in ('advance','balance'):raise ValueError('Paiement incomplet.')
+    if kind not in ('payment','advance') and not plan:raise ValueError('Aucune date publiée.')
     version=plan['version'] if plan else 0
+    if kind=='advance':slot=p['number']
     event=key(p['id'],kind,slot if slot else version if kind=='programme' else 0)
     if manual:event=str(uuid.uuid4())
     old=records.get(event,{})
     if old.get('ok'):return True
-    log=dict(type='mail',rid=p['id'],kind=kind,at=now().isoformat(),ok=False,version=version)
+    log=dict(type='mail',receipt_no=p['number'],rid=p['id'],kind=kind,at=now().isoformat(),ok=False,version=version)
     try:
         msg=mail(p,plan,kind,slot)
         msg['_key']=event
@@ -181,6 +221,13 @@ def deliver(c,records,p,kind,send,slot=None,manual=False):
 
 def pending(records,p):
     plan=plan_for(records,p)
+    if p.get('balance'):
+        if key(p['id'],'advance',p['number']) not in records:return [('advance',None)]
+        if plan:
+            first=plan['slots'][0]
+            if now()<start(first)<=now()+timedelta(days=3) and not records.get(key(p['id'],'balance',first),{}).get('ok'):
+                return [('balance',first)]
+        return []
     payment=records.get(key(p['id'],'payment',0),{})
     if not payment:return [('payment',None)]
     if not plan:return []
@@ -194,7 +241,8 @@ def pending(records,p):
 
 def tick(c,send):
     records=read(c)
-    work=[(p,k,s) for p in records.values() if p.get('number') for k,s in pending(records,p)]
+    latest=[ledger(records,p['id'])[-1] for p in records.values() if p.get('number') and not p.get('index')]
+    work=[(p,k,s) for p in latest for k,s in pending(records,p)]
     work.sort(key=lambda job:records.get(key(job[0]['id'],job[1],job[2]),{}).get('at',''))
     failed=0
     for p,k,s in work[:8]:
@@ -206,10 +254,11 @@ def export(rows):
     wb=Workbook()
     sheet=wb.active
     sheet.title='Inscriptions'
-    sheet.append(['Nom','E-mail','Téléphone','Certificat','Session','Profil','Participation','Montant FCFA','Paiement','Date','Moyen','Référence','Reçu'])
+    sheet.append(['Nom','E-mail','Téléphone','Certificat','Session','Profil','Participation','Tarif FCFA','Total versé','Reliquat','Paiement','Date','Moyen','Référence','Reçu'])
     for p in rows:
         sheet.append([p.get(k) for k in ['name','email','phone','title','session','profile','mode','amount']]+
-                     ['Payé' if p.get('number') else 'En attente']+[p.get(k) for k in ['date','method','reference','number']])
+                     [p['amount']-p.get('balance',0) if p.get('number') else 0,p.get('balance',0) if p.get('number') else p['amount'],
+                      'Partiel' if p.get('balance') else 'Payé' if p.get('number') else 'En attente']+[p.get(k) for k in ['date','method','reference','number']])
         for cell in sheet[sheet.max_row]:
             if cell.data_type=='f':cell.data_type='s'
     for col in sheet.columns:sheet.column_dimensions[col[0].column_letter].width=26
@@ -224,7 +273,7 @@ def handle(c,d,actor,fee,send):
     people=participants(c,records,fee)
     action=d['action']
     if action=='list':
-        return dict(people=list(people.values()),plans=[x for x in records.values() if x.get('slots')],
+        return dict(people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[x for x in records.values() if x.get('slots')],
                     history=[x for x in records.values() if x.get('type')=='mail'])
     if action=='export':return dict(file=base64.b64encode(export(people.values())).decode())
     if action=='publish':
@@ -242,24 +291,36 @@ def handle(c,d,actor,fee,send):
     rid=str(uuid.UUID(d['id']))
     p=people[rid]
     if action=='pay':
-        if p.get('number'):raise ValueError('Paiement déjà enregistré.')
+        entries=ledger(records,rid)
+        if entries and not p.get('balance'):raise ValueError('Paiement déjà enregistré.')
+        if d.get('index',0)!=len(entries):raise ValueError('Un versement a déjà été enregistré. Actualisez la fiche.')
         amount=d['amount']
-        if type(amount)!=int or not 0<amount<=9007199254740991 or p['amount'] is not None and p['amount']!=amount:
-            raise ValueError('Vérifiez le montant intégral attendu.')
+        total=p['amount'] if p['amount'] is not None else d.get('total')
+        if type(total)!=int or not 0<total<=9007199254740991:raise ValueError('Précisez le tarif total.')
+        remaining=p.get('balance',total)
+        if type(amount)!=int or not 0<amount<=remaining:raise ValueError('Montant supérieur au reliquat ou invalide.')
         method=d['method']
         ref=d['reference'].strip()
         day=datetime.strptime(d['date'],'%Y-%m-%d')
         if day>now() or method not in ('Wave','Mobile Money','Espèces','Virement') or not 1<=len(ref)<=90:
             raise ValueError('Vérifiez la date, la référence et le moyen de paiement.')
         if p['mode'] not in ('Présentiel','En ligne'):raise ValueError('Type de participation manquant.')
-        p.update(amount=amount,method=method,date=day.strftime('%d/%m/%Y'),reference=ref,
-                 number=f'RP-LEX-{day.year}-'+rid.replace('-','').upper(),actor=actor)
+        plan=plan_for(records,p)
+        if entries and day<datetime.strptime(p['date'],'%d/%m/%Y'):raise ValueError('Date antérieure au dernier versement.')
+        if plan and (entries or amount<remaining) and day.date()>=start(plan['slots'][0]).date():raise ValueError('Le règlement doit précéder la première séance.')
+        p=dict(p,index=len(entries),prior=total-remaining,received=amount,balance=remaining-amount,amount=total,method=method,date=day.strftime('%d/%m/%Y'),reference=ref,
+                 number=f'RP-LEX-{day.year}-'+rid.replace('-','').upper()+'-'+str(len(entries)+1),actor=actor)
         receipt(p)
-        store(c,{key('paid',rid):p,key('ref',method,ref.casefold()):dict(rid=rid)})
-        return dict(ok=deliver(c,records,p,'payment',send))
+        store(c,{payment_key(rid,len(entries)):p,key('ref',method,ref.casefold()):dict(rid=rid)})
+        return dict(ok=deliver(c,records,p,'advance' if p['balance'] else 'payment',send),balance=p['balance'])
     if not p.get('number'):raise ValueError('Validez le paiement au préalable.')
+    if 'index' in d:
+        entries=ledger(records,rid)
+        if type(d['index'])!=int or not 0<=d['index']<len(entries):raise ValueError('Versement introuvable.')
+        if action=='resend' and d['index']!=len(entries)-1:raise ValueError('Seul le dernier reçu peut être renvoyé.')
+        p=entries[d['index']]
     if action=='pdf':return dict(file=base64.b64encode(receipt(p)).decode())
-    if action=='resend' and d['kind'] in ('payment','programme'):
+    if action=='resend' and d['kind'] in (('advance',) if p.get('balance') else ('payment','programme')):
         return dict(ok=deliver(c,records,p,d['kind'],send,manual=True))
     if action=='dispatch':
         jobs=pending(records,p)

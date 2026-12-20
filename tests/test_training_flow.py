@@ -26,7 +26,7 @@ with server.db() as c:
         body=dict(course_id='certificate:gestion-personnel',course_title='Gestion du personnel',profession='Étudiant en droit',training_mode='En ligne' if i else 'Présentiel',civility='Madame')
         c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(rid,'Test','example@example.org','0000','INSCRIPTION_FORMATION:certificate:gestion-personnel',json.dumps(body),1,'a_contacter'))
     c.commit()
-    payment=dict(id=ids[0],amount=35000,method='Wave',reference='ABC',date=t.now().date().isoformat())
+    payment=dict(id=ids[0],amount=35000,method='Wave',reference='ABC',date=(t.now()-timedelta(days=1)).date().isoformat())
     rejected('pay',**dict(payment,amount=40000))
     assert call('pay',**payment)['ok']
     rejected('pay',**payment)
@@ -51,4 +51,26 @@ with server.db() as c:
     assert len(out)==7
     assert load_workbook(io.BytesIO(base64.b64decode(call('export')['file']))).active.max_row==4
     assert len(call('list')['history'])==7
+    for i,total in enumerate([35000,40000]):
+        rid=str(uuid.uuid4())
+        body.update(profession='Étudiant en droit' if i==0 else 'Professionnel du droit')
+        c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(rid,'Test','test@example.org','000','INSCRIPTION_FORMATION:certificate:gestion-personnel',json.dumps(body),1,'a_contacter'))
+        c.commit()
+        advance=dict(payment,id=rid,amount=10000,reference='advance'+str(i))
+        assert call('pay',**advance)['balance']==total-10000
+        assert t.money(total-10000) in out[-1]['text'] and 'example.org/video' not in out[-1]['text']
+        assert len(out[-1]['attachments'])==1
+        first=call('pdf',id=rid,index=0)['file']
+        rejected('pay',**dict(advance,reference='stale'))
+        rejected('pay',**dict(advance,index=1,amount=total))
+        rejected('resend',id=rid,kind='programme')
+        before=len(out)
+        t.tick(c,send)
+        t.tick(c,send)
+        assert len(out)==before+1 and 'reliquat' in out[-1]['subject']
+        assert not call('pay',**dict(advance,index=1,amount=total-10000,reference='final'+str(i)))['balance']
+        assert 'inscription est confirmée' in out[-1]['text']
+        assert call('pdf',id=rid,index=0)['file']==first
+        assert call('pdf',id=rid,index=1)['file']!=first
+        t.tick(c,send)
     print('OK')

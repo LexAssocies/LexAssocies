@@ -284,10 +284,10 @@ class App(SimpleHTTPRequestHandler):
   if path.startswith('/api/receipt/'):
    try:
     _,_,_,rid,token=path.split('/')
-    rid=str(uuid.UUID(rid))
     if not hmac.compare_digest(token,training.signature(rid)):raise ValueError()
     with db() as c:
-     paid=training.read(c)[training.key('paid',rid)]
+     rid,_,index=rid.partition('~')
+     paid=training.read(c)[training.payment_key(str(uuid.UUID(rid)),int(index or 0))]
      raw=training.receipt(paid)
    except Exception:return self.reply({'error':'Reçu indisponible.'},404)
    self.send_response(200);self.send_header('Content-Type','application/pdf');self.send_header('Cache-Control','private,no-store')

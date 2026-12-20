@@ -1,59 +1,89 @@
 const trainingCall=(action,fields={})=>api('admin/training',{action,...fields});
 const trainingMoney=n=>n==null?'À préciser':n.toLocaleString('fr-FR')+' FCFA';
-async function trainingDownload(action,id,name){
- const {file}=await trainingCall(action,{id});
+async function trainingDownload(action,id,name,index){
+ const {file}=await trainingCall(action,{id,index});
  const link=document.createElement('a');
  link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(file),x=>x.charCodeAt(0))]));
  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 async function trainingBilling(box,d){
  const {people,history,plans}=await trainingCall('list');
- const total=paid=>people.filter(p=>!!p.number===paid).reduce((n,p)=>n+(p.amount||0),0);
+ const due=p=>p.number?p.balance||0:p.amount;
+ const paid=p=>p.number?p.amount-due(p):0;
+ const full=p=>p.number&&!p.balance;
+ const sum=fn=>trainingMoney(people.reduce((n,p)=>n+(fn(p)||0),0));
  const panel=document.createElement('section');
  panel.className='admin-order';
- panel.innerHTML=`<h2>Suivi des paiements</h2><div class="admin-metrics"><article><strong>${trainingMoney(total(true))}</strong>Encaissés</article><article><strong>${trainingMoney(total(false))}</strong>En attente · tarifs connus</article><article><strong>${people.filter(p=>!p.number).length}</strong>Demandes sans paiement validé</article></div>
+ panel.innerHTML=`<h2>Suivi des paiements</h2><div class="admin-metrics">${[
+ ['Total attendu · tarifs connus',sum(p=>p.amount)],['Total encaissé',sum(paid)],['Reste à encaisser · tarifs connus',sum(due)],
+ ['Paiements intégraux',people.filter(full).length],['Paiements partiels',people.filter(p=>p.balance).length],['Sans versement',people.filter(p=>!p.number).length]
+ ].map(([label,n])=>`<article><strong>${n}</strong>${label}</article>`).join('')}</div>
  <div class="actions"><button class="btn outline small">Exporter les inscriptions Excel</button></div>
  <p>Le suivi de la demande est indépendant du paiement. Vérifiez l’encaissement avant de valider.</p>
- <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Montant</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.session)}</td><td>${trainingMoney(p.amount)}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${p.number?'Payé · Reçu':'Valider le paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
+ <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
  box.prepend(panel);
  panel.querySelector('button').onclick=()=>trainingDownload('export','','inscriptions.xlsx').catch(e=>toast(e.message));
- const kinds={initial:'Demande et invitation au paiement',payment:'Confirmation de paiement',programme:'Programme',reminder:'Rappel'};
+ const kinds={advance:'Avance',balance:'Rappel de reliquat',initial:'Demande et invitation au paiement',payment:'Confirmation de paiement',programme:'Programme',reminder:'Rappel'};
  const forms=[...box.querySelectorAll('[data-registration-id]')];
  people.forEach((p,i)=>{
   const form=forms.find(f=>f.dataset.registrationId===p.id);
   if(!form)return;
+  const follow=form.elements.status;
+  const badge=form.closest('article')?.querySelector('.account-heading strong');
+  if(full(p)){
+   follow.value='confirmee';
+   if(badge)badge.textContent='Inscription confirmée';
+  }else{
+   if(follow.value==='confirmee')follow.value='en_attente';
+   follow.querySelector('option[value="confirmee"]')?.remove();
+   if(badge)badge.textContent=p.balance?'Paiement partiel':'En attente de paiement';
+  }
   const plan=plans.find(x=>x.cid===p.cid&&x.session===p.session);
   const logs=history.filter(x=>x.rid===p.id).sort((a,b)=>b.at.localeCompare(a.at));
   const part=document.createElement('section');
-  part.innerHTML=`<hr><h3>${p.number?'Paiement validé':'Paiement en attente'} · ${trainingMoney(p.amount)}</h3>
-  <p>${esc(p.session)} · ${esc(p.mode)}</p><div class="actions">${p.number?`<button class="btn small" data-pdf>Télécharger le reçu</button><button class="btn small outline" data-send="payment">Renvoyer la confirmation</button>${plan?'<button class="btn small outline" data-send="programme">Renvoyer le programme</button>':''}`:'<button class="btn small" data-pay>Valider le paiement</button>'}</div>
-  ${p.number?`<p>${esc(p.date)} · ${esc(p.method)} · ${esc(p.reference)}</p>`:''}
+  part.innerHTML=`<hr><h3>${full(p)?'Paiement intégral':p.balance?'Paiement partiel':'En attente de paiement'} · ${trainingMoney(p.amount)}</h3>
+  <p>${esc(p.session)} · ${esc(p.mode)} · Versé ${trainingMoney(paid(p))} · <strong>Reliquat ${trainingMoney(due(p))}</strong></p>
+  ${p.entries.map((v,j)=>`<div class="actions"><strong>${esc(v.date)} · ${trainingMoney(v.received??v.amount)}</strong> ${esc(v.method)} · ${esc(v.reference)}
+  <button class="btn small outline" data-pdf="${j}">Reçu n° ${j+1}</button>
+  ${j!==p.entries.length-1?'':`<button class="btn small outline" data-index="${j}" data-send="${v.balance?'advance':'payment'}">Renvoyer le reçu</button>`}</div>`).join('')}
+  <div class="actions">${full(p)?(plan?'<button class="btn small outline" data-send="programme">Renvoyer le programme</button>':''):`<button class="btn small" data-pay>${p.balance?'Enregistrer un nouveau versement':'Enregistrer un paiement'}</button>`}</div>
+
   <details><summary>Historique des emails (${logs.length})</summary>${logs.map(l=>`<p>${esc(l.at.replace('T',' '))} · ${kinds[l.kind]} · ${l.ok?'Accepté par Resend':'Échec · '+esc(l.result)}</p>`).join('')}</details><hr>`;
   form.before(part);
   const row=panel.querySelector('[data-row="'+i+'"]');
-  if(p.number){
-   row.onclick=part.querySelector('[data-pdf]').onclick=()=>trainingDownload('pdf',p.id,p.number+'.pdf').catch(e=>toast(e.message));
+  part.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>trainingDownload('pdf',p.id,p.entries[b.dataset.pdf].number+'.pdf',Number(b.dataset.pdf)).catch(e=>toast(e.message)));
+
    part.querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{
     if(!confirm('Renvoyer à '+p.email+' ?'))return;
     b.disabled=true;
-    try{const r=await trainingCall('resend',{id:p.id,kind:b.dataset.send});alert(r.ok?'Email accepté par Resend.':'Échec de l’envoi.');await render()}catch(e){toast(e.message)}finally{b.disabled=false}
+    try{const r=await trainingCall('resend',{id:p.id,kind:b.dataset.send,index:b.dataset.index===undefined?undefined:Number(b.dataset.index)});alert(r.ok?'Email accepté par Resend.':'Échec de l’envoi.');await render()}catch(e){toast(e.message)}finally{b.disabled=false}
    });
-   return;
-  }
+  if(full(p)){row.onclick=()=>part.querySelectorAll('[data-pdf]')[p.entries.length-1].click();return;}
+
   row.onclick=part.querySelector('[data-pay]').onclick=()=>{
    const modal=document.createElement('dialog');
    modal.style.cssText='border:0;border-radius:12px;max-width:min(92vw,540px);max-height:90dvh;padding:24px;color:#102332;margin:auto';
-   modal.innerHTML=`<h2>Valider le paiement</h2><p>${esc(p.name)} · ${esc(p.email)}</p><p>${esc(p.title)} · ${esc(p.session)}</p><form>
-   <div class="form-grid"><label>Montant reçu (FCFA)<input type="number" min="1" name="amount" value="${Number(p.amount)||''}" required></label>
+   modal.innerHTML=`<h2>Enregistrer un versement</h2><p>${esc(p.name)} · ${esc(p.email)}</p><p>${esc(p.title)} · ${esc(p.session)}</p><form>
+   <p>Tarif de la formation · <strong>${trainingMoney(p.amount)}</strong><br>Déjà versé · ${trainingMoney(paid(p))}</p>
+   ${p.amount==null?'<label>Tarif total convenu (FCFA)<input type="number" name="total" min="1" required></label>':''}
+   <div class="form-grid"><label>Montant reçu (FCFA)<input type="number" min="1" name="amount" required></label>
    <label>Moyen de paiement<select name="method" required><option value="">Choisir</option><option>Wave</option><option>Mobile Money</option><option>Espèces</option><option>Virement</option></select></label>
    <label>Référence unique<input required maxlength="90" name="reference"></label><label>Date de paiement<input type="date" name="date" max="${new Date().toISOString().slice(0,10)}" required></label></div>
-   <p><label><input type="checkbox" style="width:auto" required> J’ai vérifié la réception du montant intégral.</label></p>
+   <p style="padding:14px;background:#fff4e5"><strong aria-live="polite" data-balance></strong></p>
+   <p><label><input type="checkbox" style="width:auto" required> J’ai vérifié la réception de ce versement.</label></p>
    <p role="alert"></p><div class="actions"><button class="btn">Valider et envoyer le reçu</button><button type="button" class="btn outline">Annuler</button></div></form>`;
    document.body.append(modal);modal.onclose=()=>modal.remove();modal.showModal();
    modal.querySelector('[type=button]').onclick=()=>modal.close();
+   const fields=modal.querySelector('form').elements;
+   const calculate=()=>{
+    const total=p.amount??Number(fields.total.value),limit=total-paid(p),left=limit-Number(fields.amount.value);
+    fields.amount.max=limit;
+    modal.querySelector('[data-balance]').textContent=!total?'Précisez le tarif total':left<0?'Le versement dépasse le montant dû':('Reliquat après versement · '+trainingMoney(left));
+   };
+   modal.oninput=calculate;calculate();
    modal.querySelector('form').onsubmit=async e=>{
     e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const btn=modal.querySelector('button');btn.disabled=true;
-    try{const r=await trainingCall('pay',{id:p.id,...v,amount:Number(v.amount)});modal.close();alert(r.ok?'Paiement validé et reçu transmis à Resend.':'Paiement enregistré. Échec de l’envoi, utilisez Renvoyer la confirmation.');await render()}
+    try{const r=await trainingCall('pay',{id:p.id,...v,index:p.entries.length,total:p.amount??Number(v.total),amount:Number(v.amount)});modal.close();alert(r.ok?'Versement enregistré. Reliquat · '+trainingMoney(r.balance):'Paiement enregistré. Échec de l’envoi, utilisez Renvoyer le reçu.');await render()}
     catch(err){modal.querySelector('[role=alert]').textContent=err.message}finally{btn.disabled=false}
    };
   };
@@ -68,8 +98,8 @@ async function trainingSessions(box,d){
   const cert=certs[select.value];if(!cert)return;
   const cid=cert.id,session=cert.session||'À confirmer';
   const plan=plans.find(x=>x.cid===cid&&x.session===session);
-  const paid=people.filter(p=>p.number&&p.cid===cid&&p.session===session);
-  area.innerHTML=`<h3>${esc(session)} · ${paid.length} participant(s) ayant payé</h3><p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel automatique dans les 24 heures précédant chaque séance.</p>
+  const paid=people.filter(p=>p.number&&!p.balance&&p.cid===cid&&p.session===session);
+  area.innerHTML=`<h3>${esc(session)} · ${paid.length} participant(s) ayant payé</h3><p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
   <form><div class="form-grid"><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
   <label>Visioconférence<input name="link" type="url" placeholder="https://…" value="${esc(plan?.link||'')}"></label></div>
   <div data-slots></div><button class="btn small outline" type="button">+ Ajouter une séance</button><p role="status"></p><button class="btn">Publier les dates et notifier les participants</button></form>`;
