@@ -82,6 +82,10 @@ def receipt(p):
             doc.drawString(185,y,line)
             y-=18
         y-=24
+    doc.saveState()
+    doc.setFont('Helvetica-Oblique',13)
+    doc.drawCentredString(595/2,105,'Merci pour votre aimable paiement, à très bientôt.')
+    doc.restoreState()
     doc.drawString(46,65,'LEX ASSOCIÉS   |   Institut de formation à la pratique juridique   |   lexassocies7@gmail.com')
     doc.save()
     return out.getvalue()
