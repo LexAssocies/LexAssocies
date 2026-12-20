@@ -17,4 +17,4 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="/"]');i
 // Wait for the first bootstrap so administrator visits are excluded.
 const originalRefresh=refresh;refresh=async function(){await originalRefresh();if(!audiencePage)audienceStart();};
 
-refresh().then(render).catch(err=>{main.innerHTML=`<section class="wrap section"><h1>LEX ASSOCIÉS</h1><p>${esc(err.message)}</p><p>Relancez le serveur local de la plateforme, puis actualisez cette page.</p></section>`;});
+refresh().then(()=>render(true)).catch(err=>{main.innerHTML=`<section class="wrap section"><h1>LEX ASSOCIÉS</h1><p>${esc(err.message)}</p><p>Relancez le serveur local de la plateforme, puis actualisez cette page.</p></section>`;}).finally(()=>document.documentElement.classList.remove('lex-loading'));
