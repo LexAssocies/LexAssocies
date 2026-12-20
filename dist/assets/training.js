@@ -20,7 +20,7 @@ async function trainingBilling(box,d){
  ].map(([label,n])=>`<article><strong>${n}</strong>${label}</article>`).join('')}</div>
  <div class="actions"><button class="btn outline small">Exporter les inscriptions Excel</button></div>
  <p>Le suivi de la demande est indépendant du paiement. Vérifiez l’encaissement avant de valider.</p>
- <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
+ <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.dates||p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
  box.prepend(panel);
  panel.querySelector('button').onclick=()=>trainingDownload('export','','inscriptions.xlsx').catch(e=>toast(e.message));
  const kinds={advance:'Avance',balance:'Rappel de reliquat',initial:'Demande et invitation au paiement',payment:'Confirmation de paiement',programme:'Programme',reminder:'Rappel'};
@@ -38,11 +38,11 @@ async function trainingBilling(box,d){
    follow.querySelector('option[value="confirmee"]')?.remove();
    if(badge)badge.textContent=p.balance?'Paiement partiel':'En attente de paiement';
   }
-  const plan=plans.find(x=>x.cid===p.cid&&x.session===p.session);
+  const plan=plans.find(x=>x.cid===p.cid&&x.session===p.session)||state.agenda?.[p.cid]?.find(x=>x.session===p.session);
   const logs=history.filter(x=>x.rid===p.id).sort((a,b)=>b.at.localeCompare(a.at));
   const part=document.createElement('section');
   part.innerHTML=`<hr><h3>${full(p)?'Paiement intégral':p.balance?'Paiement partiel':'En attente de paiement'} · ${trainingMoney(p.amount)}</h3>
-  <p>${esc(p.session)} · ${esc(p.mode)} · Versé ${trainingMoney(paid(p))} · <strong>Reliquat ${trainingMoney(due(p))}</strong></p>
+  <p>${esc(p.dates||p.session)} · ${esc(p.mode)} · Versé ${trainingMoney(paid(p))} · <strong>Reliquat ${trainingMoney(due(p))}</strong></p>
   ${p.entries.map((v,j)=>`<div class="actions"><strong>${esc(v.date)} · ${trainingMoney(v.received??v.amount)}</strong> ${esc(v.method)} · ${esc(v.reference)}
   <button class="btn small outline" data-pdf="${j}">Reçu n° ${j+1}</button>
   ${j!==p.entries.length-1?'':`<button class="btn small outline" data-index="${j}" data-send="${v.balance?'advance':'payment'}">Renvoyer le reçu</button>`}</div>`).join('')}
@@ -63,7 +63,7 @@ async function trainingBilling(box,d){
   row.onclick=part.querySelector('[data-pay]').onclick=()=>{
    const modal=document.createElement('dialog');
    modal.style.cssText='border:0;border-radius:12px;max-width:min(92vw,540px);max-height:90dvh;padding:24px;color:#102332;margin:auto';
-   modal.innerHTML=`<h2>Enregistrer un versement</h2><p>${esc(p.name)} · ${esc(p.email)}</p><p>${esc(p.title)} · ${esc(p.session)}</p><form>
+   modal.innerHTML=`<h2>Enregistrer un versement</h2><p>${esc(p.name)} · ${esc(p.email)}</p><p>${esc(p.title)} · ${esc(p.dates||p.session)}</p><form>
    <p>Tarif de la formation · <strong>${trainingMoney(p.amount)}</strong><br>Déjà versé · ${trainingMoney(paid(p))}</p>
    ${p.amount==null?'<label>Tarif total convenu (FCFA)<input type="number" name="total" min="1" required></label>':''}
    <div class="form-grid"><label>Montant reçu (FCFA)<input type="number" min="1" name="amount" required></label>
@@ -91,16 +91,22 @@ async function trainingBilling(box,d){
 }
 async function trainingSessions(box,d){
  const {people,plans}=await trainingCall('list');
- const certs=d.items.filter(c=>c.kind==='certificate'&&c.status==='published');
- box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">${esc(c.title)} · ${esc(c.session||'À confirmer')}</option>`).join('')}</select></label><section class="admin-order"></section>`;
+ const certs=d.items.filter(c=>c.kind==='certificate'&&c.status==='published').flatMap(c=>{
+  const options=state.agenda?.[c.id];
+  if(!options)return [c];
+  const rows=options.map(x=>({...c,session:x.session,agenda:x}));
+  if(plans.some(x=>x.cid===c.id&&x.session===c.session)&&!rows.some(x=>x.session===c.session))rows.push(c);
+  return rows;
+ });
+ box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">${esc(c.title)} · ${esc(c.agenda?.dates||c.session||'À confirmer')}</option>`).join('')}</select></label><section class="admin-order"></section>`;
  const select=box.querySelector('select'),area=box.querySelector('section');
  select.onchange=()=>{
   const cert=certs[select.value];if(!cert)return;
   const cid=cert.id,session=cert.session||'À confirmer';
-  const plan=plans.find(x=>x.cid===cid&&x.session===session);
+  const plan=plans.find(x=>x.cid===cid&&x.session===session)||cert.agenda;
   const paid=people.filter(p=>p.number&&!p.balance&&p.cid===cid&&p.session===session);
-  area.innerHTML=`<h3>${esc(session)} · ${paid.length} participant(s) ayant payé</h3><p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
-  <form><div class="form-grid"><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
+  area.innerHTML=`<h3>${esc(cert.agenda?.dates||session)} · ${paid.length} participant(s) ayant payé</h3><p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
+  <form>${cert.agenda?`<label>Fin des inscriptions incluse<input type="date" name="deadline" required value="${esc(cert.agenda.deadline)}"></label>`:''}<div class="form-grid"><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
   <label>Visioconférence<input name="link" type="url" placeholder="https://…" value="${esc(plan?.link||'')}"></label></div>
   <div data-slots></div><button class="btn small outline" type="button">+ Ajouter une séance</button><p role="status"></p><button class="btn">Publier les dates et notifier les participants</button></form>`;
   const form=area.querySelector('form'),status=form.querySelector('[role=status]');

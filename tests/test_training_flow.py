@@ -19,6 +19,16 @@ def rejected(action,**args):
     raise AssertionError(action)
 with server.db() as c:
     server.publishing.catalogue(c)
+    agenda=t.public_agenda(c)
+    assert len(agenda)==7 and all(len(plans)==3 for plans in agenda.values())
+    for cid,plans in agenda.items():
+        for session in plans:
+            end=session['deadline']
+            picked=t.select_session(c,cid,{},session['session'],end,end)
+            assert len(picked['slots'])==2 and t.label(picked['slots'])==picked['dates']
+            try:t.select_session(c,cid,{},session['session'],end,session['slots'][0]['day'])
+            except ValueError:pass
+            else:raise AssertionError('Clôture non respectée')
     ids=[]
     for i in range(3):
         rid=str(uuid.uuid4())
@@ -35,7 +45,7 @@ with server.db() as c:
     a=t.now().replace(minute=0,second=0)+timedelta(hours=6)
     if a.hour>20:a+=timedelta(hours=4)
     s=dict(day=a.date().isoformat(),start=a.strftime('%H:%M'),end=(a+timedelta(hours=1)).strftime('%H:%M'))
-    plan=dict(cid='gestion-personnel',session='Février 2027',slots=[s],venue='Abidjan',link='https://example.org/video',version=0)
+    plan=dict(cid='gestion-personnel',session=t.schedules('gestion-personnel',{})[0]['session'],deadline=(a-timedelta(days=1)).date().isoformat(),slots=[s],venue='Abidjan',link='https://example.org/video',version=0)
     rejected('publish',**dict(plan,slots=[s,s]))
     call('publish',**plan)
     rejected('publish',**dict(plan,version=1))

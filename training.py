@@ -71,6 +71,10 @@ def participants(c,records,fee):
         paid=entries[-1] if entries else None
         result[rid]=paid or dict(**info,id=rid,cid=cid,name=r['name'],email=r['email'],phone=r['phone'],
             title=x.get('course_title',''),mode=x.get('training_mode',''),profile=x.get('profession',''),civility=x.get('civility',''))
+        person=result[rid]
+        if person['session']=='Février 2027' and cid in AGENDA and key('plan',cid,person['session']) not in records:
+            person=dict(person,session=schedules(cid,records)[0]['session'])
+        result[rid]=dated(records,person)
     return result
 
 def receipt(p):
@@ -88,7 +92,7 @@ def receipt(p):
     doc.setStrokeColorRGB(1,.5,0)
     doc.line(46,690,549,690)
     y=655
-    for label,value in [('Participant',p['name']),('Certificat',p['title']),('Session',p['session']),('Participation',p['mode']),
+    for label,value in [('Participant',p['name']),('Certificat',p['title']),('Session',p.get('dates',p['session'])),('Participation',p['mode']),
                         ('Date de paiement',p['date']),('Moyen',p['method']),('Référence',p['reference']),('Profil',p.get('profile') or 'Non précisé'),
                         ('Frais de formation',money(p['amount'])),('Versements antérieurs',money(p.get('prior',0))),
                         ('Ce versement',money(p.get('received',p['amount']))),('Total versé',money(p['amount']-p.get('balance',0))),
@@ -157,7 +161,7 @@ def mail(p,plan,kind,slot=None):
     place=((plan or {}).get('link') or 'À distance · lien à venir') if online else (plan or p)['venue']
     title={'advance':'Confirmation de réception de votre avance','balance':'Rappel du reliquat de votre formation','payment':'Votre paiement est confirmé','programme':'Votre programme de formation est disponible','reminder':'Rappel de votre prochaine séance'}[kind]
     hello='Bonjour '+(p['civility']+' '+p['name']).strip()+','
-    rows=[('Certificat',p['title']),('Session',p['session']),('Participation',p['mode']),('Lieu ou accès',place)]
+    rows=[('Certificat',p['title']),('Session',p.get('dates',p['session'])),('Participation',p['mode']),('Lieu ou accès',place)]
     attachments=[]
     def attach(name,content):
         attachments.append(dict(filename=name,content=base64.b64encode(content).decode()))
@@ -196,11 +200,54 @@ def mail(p,plan,kind,slot=None):
     {button}<table width="100%" cellpadding="8" style="background:#f3f6f8;overflow-wrap:anywhere">{table}</table><p>{closing}</p></div>"""
     return dict(to=[p['email']],subject=title+' – LEX ASSOCIÉS',text=text,html=html,attachments=attachments,reply_to='lexassocies7@gmail.com')
 
+AGENDA=json.loads(Path(__file__).with_name('agenda2027.json').read_text())
+MONTHS='janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split()
+
+def label(slots):
+    dates=[start(x) for x in slots]
+    return ' et '.join(f"{d.day} {MONTHS[d.month-1]} {d.year}" for d in dates)
+
+def schedules(cid,records):
+    result=[]
+    for row in AGENDA.get(cid,[]):
+        session=label(row['slots'])
+        plan=records.get(key('plan',cid,session),{})
+        slots=plan.get('slots',row['slots'])
+        minutes=sum(int((datetime.fromisoformat(x['day']+'T'+x['end'])-start(x)).total_seconds()/60) for x in slots)
+        result.append(dict(cid=cid,session=session,dates=label(slots),deadline=plan.get('deadline',row['deadline']),
+            venue=plan.get('venue','Riviera Palmeraie, Ma Brioche d’Or'),slots=slots,updated=plan.get('updated','2026-12-20T00:00:00'),version=plan.get('version',0),
+            duration=f"{minutes//60} h"+(f" {minutes%60:02}" if minutes%60 else '')+f" en {len(slots)} séances"))
+    return result
+
+def public_agenda(c):
+    if cloud_state.enabled():
+        ids=','.join(key('plan',cid,label(r['slots'])) for cid,rows in AGENDA.items() for r in rows)
+        records={x['id']:x['payload'] for x in remote.request('/rest/v1/contents?kind=eq.training_private&select=id,payload&id=in.('+ids+')') or []}
+    else:records=read(c)
+    return {cid:schedules(cid,records) for cid in AGENDA}
+
 def plan_for(records,p):
-    return records.get(key('plan',p['cid'],p['session']))
+    cid,session=p['cid'],p['session']
+    existing=records.get(key('plan',cid,session))
+    if existing:return existing
+    options=schedules(cid,records)
+    if options and session=='Février 2027':return plan_for(records,options[0])
+    return next((x for x in options if x['session']==session),None)
+
+def select_session(c,cid,cert,choice,today,planned):
+    if cid not in AGENDA:return cert
+    plan=next((x for x in public_agenda(c)[cid] if x['session']==choice),None)
+    if not plan:raise ValueError('Choisissez une session disponible.')
+    if max(today,planned)>plan['deadline']:raise ValueError('La date limite de cette session est dépassée.')
+    return dict(cert,session=plan['session'],dates=plan['dates'],training_duration=plan['duration'],venue=plan['venue'],slots=plan['slots'],deadline=plan['deadline'])
+
+def dated(records,p):
+    plan=plan_for(records,p)
+    return dict(p,dates=label(plan['slots']),venue=plan['venue']) if plan else p
 
 def deliver(c,records,p,kind,send,slot=None,manual=False):
     plan=plan_for(records,p)
+    p=dated(records,p)
     if p.get('balance') and kind not in ('advance','balance'):raise ValueError('Paiement incomplet.')
     if kind not in ('payment','advance') and not plan:raise ValueError('Aucune date publiée.')
     version=plan['version'] if plan else 0
@@ -256,7 +303,7 @@ def export(rows):
     sheet.title='Inscriptions'
     sheet.append(['Nom','E-mail','Téléphone','Certificat','Session','Profil','Participation','Tarif FCFA','Total versé','Reliquat','Paiement','Date','Moyen','Référence','Reçu'])
     for p in rows:
-        sheet.append([p.get(k) for k in ['name','email','phone','title','session','profile','mode','amount']]+
+        sheet.append([p.get('dates',p['session']) if k=='session' else p.get(k) for k in ['name','email','phone','title','session','profile','mode','amount']]+
                      [p['amount']-p.get('balance',0) if p.get('number') else 0,p.get('balance',0) if p.get('number') else p['amount'],
                       'Partiel' if p.get('balance') else 'Payé' if p.get('number') else 'En attente']+[p.get(k) for k in ['date','method','reference','number']])
         for cell in sheet[sheet.max_row]:
@@ -279,12 +326,18 @@ def handle(c,d,actor,fee,send):
     if action=='publish':
         plan=validate_plan(d)
         cert=c.execute("SELECT payload FROM items WHERE id=? AND kind='certificate' AND status='published'",(plan['cid'],)).fetchone()
-        if not cert or (json.loads(cert[0]).get('session') or 'À confirmer')!=plan['session']:
+        options=schedules(plan['cid'],records)
+        selected=next((x for x in options if x['session']==plan['session']),None)
+        if selected:
+            deadline=datetime.strptime(d.get('deadline') or selected['deadline'],'%Y-%m-%d')
+            if deadline.date()>=start(plan['slots'][0]).date():raise ValueError('La clôture doit précéder la première séance.')
+            plan['deadline']=deadline.date().isoformat()
+        if not cert or (not selected and (json.loads(cert[0]).get('session') or 'À confirmer')!=plan['session']):
             raise ValueError('Vérifiez la session du certificat.')
         ident=key('plan',plan['cid'],plan['session'])
         prev=records.get(ident,{})
         if prev.get('version',0)!=d['version']:raise ValueError('Programme modifié. Actualisez la page.')
-        if all(prev.get(k)==v for k,v in plan.items()):raise ValueError('Programme identique. Aucun nouvel envoi.')
+        if prev and all(prev.get(k)==v for k,v in plan.items()):raise ValueError('Programme identique. Aucun nouvel envoi.')
         plan.update(version=d['version']+1,actor=actor,updated=now().isoformat())
         store(c,{ident:plan},True)
         return dict(ok=True)
@@ -319,7 +372,7 @@ def handle(c,d,actor,fee,send):
         if type(d['index'])!=int or not 0<=d['index']<len(entries):raise ValueError('Versement introuvable.')
         if action=='resend' and d['index']!=len(entries)-1:raise ValueError('Seul le dernier reçu peut être renvoyé.')
         p=entries[d['index']]
-    if action=='pdf':return dict(file=base64.b64encode(receipt(p)).decode())
+    if action=='pdf':return dict(file=base64.b64encode(receipt(dated(records,p))).decode())
     if action=='resend' and d['kind'] in (('advance',) if p.get('balance') else ('payment','programme')):
         return dict(ok=deliver(c,records,p,d['kind'],send,manual=True))
     if action=='dispatch':

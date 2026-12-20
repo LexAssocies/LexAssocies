@@ -92,7 +92,7 @@ def pack(row,full=False):
 def bootstrap_payload(c,u):
  items=[pack(r) for r in c.execute("SELECT * FROM items WHERE status='published' AND kind!='settings' ORDER BY updated DESC")]
  setup=(not c.execute("SELECT 1 FROM users WHERE role='owner'").fetchone()) and not supabase_configured()
- return {'config':{k:publishing.setting(c,k) for k in ('slides','site','pages')},'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE}
+ return {'agenda':training.public_agenda(c),'config':{k:publishing.setting(c,k) for k in ('slides','site','pages')},'items':items,'user':{k:u[k] for k in ('id','name','email','role')} if u else None,'setup':setup,'payments':False,'release':RELEASE}
 
 def remote_items():
  """Read published content from Supabase when it has been populated."""
@@ -140,9 +140,11 @@ def notify_candidate(name,mail,title,mode,profession,cert,site=None):
  other=profession.startswith('Autre')
  profile=profession if other else ('Étudiant' if student else 'Professionnel')
  fee=None if other else certificate_fee(cert,student)
- rows=[('Certificat',title),('Profil',profile),('Session',cert.get('session') or 'À confirmer'),
+ rows=[('Certificat',title),('Profil',profile),('Session',cert.get('dates') or cert.get('session') or 'À confirmer'),
        ('Durée',cert.get('training_duration') or '6 heures en 2 séances'),('Type de formation',mode),
        ('Lieu','À distance' if mode=='En ligne' else cert.get('venue') or 'Riviera Palmeraie, Ma Brioche d’Or')]
+ if cert.get('slots'):
+  rows.extend([(x['day'][8:]+'/'+x['day'][5:7]+' (Abidjan)',x['start']+' – '+x['end']) for x in cert['slots']])
  heading='Votre inscription est enregistrée !'
  greeting=f'Bonjour {name},'
  intro='Nous avons le plaisir de vous confirmer l’enregistrement de votre demande d’inscription à la Masterclass de la pratique juridique organisée par LEX ASSOCIÉS.'
@@ -175,9 +177,9 @@ def notify_candidate(name,mail,title,mode,profession,cert,site=None):
   html+=f'<p style="border-top:1px solid #ddd;padding-top:14px"><strong>IMPORTANT</strong><br>{note}</p>'
  return send_message_email({'to':[mail],'subject':subject+' – LEX ASSOCIÉS','text':text,'html':html+'</div>','reply_to':site.get('email') or 'lexassocies7@gmail.com'})
 
-def notify_registration_admin(name,mail,phone,profession,title,planned,civility,mode):
+def notify_registration_admin(name,mail,phone,profession,title,planned,civility,mode,session):
  lines=['Une nouvelle demande d’inscription est à traiter.', '',
-        f'Certificat : {title}', f'Type de formation : {mode}', f'Civilité : {civility}', f'Nom et prénoms : {name}', f'Téléphone : {phone}',
+        f'Certificat : {title}', f'Session : {session}', f'Type de formation : {mode}', f'Civilité : {civility}', f'Nom et prénoms : {name}', f'Téléphone : {phone}',
         f'E-mail : {mail}', f'Profil professionnel : {profession}',
         f'Date d’inscription souhaitée : {planned:%d/%m/%Y}', '',
         'Retrouvez cette demande dans Administration > Inscriptions.',
@@ -287,7 +289,8 @@ class App(SimpleHTTPRequestHandler):
     if not hmac.compare_digest(token,training.signature(rid)):raise ValueError()
     with db() as c:
      rid,_,index=rid.partition('~')
-     paid=training.read(c)[training.payment_key(str(uuid.UUID(rid)),int(index or 0))]
+     records=training.read(c)
+     paid=training.dated(records,records[training.payment_key(str(uuid.UUID(rid)),int(index or 0))])
      raw=training.receipt(paid)
    except Exception:return self.reply({'error':'Reçu indisponible.'},404)
    self.send_response(200);self.send_header('Content-Type','application/pdf');self.send_header('Cache-Control','private,no-store')
@@ -513,12 +516,11 @@ class App(SimpleHTTPRequestHandler):
      except ValueError:raise ValueError('Choisissez une date d’inscription valide.') from None
      today=time.strftime('%Y-%m-%d',time.gmtime(now))
      if itemid.startswith('certificate:'):
-      if today>'2027-02-12':raise ValueError('Les inscriptions à cette session sont closes.')
-      if planned.isoformat()>'2027-02-12':raise ValueError('Choisissez une date au plus tard le 12 février 2027 inclus.')
+      chosen=training.select_session(c,certificate_id,json.loads(certificate['payload']),data.get('session'),today,planned.isoformat())
      if planned.isoformat()<today:raise ValueError('Choisissez aujourd’hui ou une date ultérieure.')
      details={'course_id':itemid,'course_title':course_title,'civility':civility,'training_mode':mode,'profession':profession,'registration_date':planned.isoformat(),'consent':True,'internal_note':''}
      if itemid.startswith('certificate:'):
-      details['offer']=training.snapshot(json.loads(certificate['payload']),profession,certificate_fee)
+      details['offer']=training.snapshot(chosen,profession,certificate_fee)
      mid=str(uuid.uuid4());subject='INSCRIPTION_FORMATION:'+itemid;body=json.dumps(details,ensure_ascii=False)
      c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(mid,name,mail,phone,subject,body,now,'a_contacter'))
      if supabase_configured():
@@ -528,7 +530,7 @@ class App(SimpleHTTPRequestHandler):
      if itemid.startswith('certificate:'):
       sent,reason=False,'unexpected_error'
       try:
-       sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,profession,json.loads(certificate['payload']),publishing.setting(c,'site'))
+       sent,reason=notify_candidate(f'{civility} {name}',mail,course_title,mode,profession,chosen,publishing.setting(c,'site'))
        if not sent:print('candidate_email',mid,reason,flush=True)
       except Exception:print('candidate_email',mid,'unexpected_error',flush=True)
       try:
@@ -536,7 +538,7 @@ class App(SimpleHTTPRequestHandler):
        training.store(c,{training.key('initial',mid):dict(type='mail',rid=mid,kind='initial',at=training.now().isoformat(),ok=sent,result=reason)})
       except Exception:print('candidate_log_failed',mid,flush=True)
       try:
-       sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned,civility,mode)
+       sent,reason=notify_registration_admin(name,mail,phone,profession,course_title,planned,civility,mode,chosen.get('dates') or chosen.get('session'))
        if not sent:print('registration_admin_email',mid,reason,flush=True)
       except Exception:print('registration_admin_email',mid,'unexpected_error',flush=True)
      return self.reply({'ok':True,'message':'Votre demande d’inscription est transmise. Notre équipe vous contactera pour confirmer les modalités de la formation.'})
