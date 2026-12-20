@@ -6,23 +6,23 @@ from datetime import datetime, timezone
 
 ROOT=Path(__file__).parent
 PAGES={
- '/':('Formations juridiques à Abidjan et en ligne – Droit OHADA','LEX ASSOCIÉS : formations juridiques, bibliothèque, documents pratiques et analyses du droit en Côte d’Ivoire et dans l’espace OHADA.'),
- '/formations':('Nos formations','Découvrez les formations et parcours pratiques proposés par LEX ASSOCIÉS.'),
- '/certificats':('Nos certificats de pratique juridique','Découvrez les certificats de pratique juridique proposés par LEX ASSOCIÉS.'),
+ '/':('LEX ASSOCIÉS Abidjan – Institut de formation à la pratique juridique', 'À Abidjan et en ligne, LEX ASSOCIÉS forme étudiants et professionnels à la pratique du droit ivoirien et du droit OHADA. Découvrez nos certificats.'),
+ '/formations':('Formations juridiques à Abidjan et en ligne', 'Explorez nos domaines de formation en Côte d’Ivoire, du droit social au recouvrement de créances, en passant par le droit des sociétés OHADA.'),
+ '/certificats':('Masterclass de la pratique juridique à Abidjan et en ligne', 'Choisissez votre certificat LEX ASSOCIÉS, consultez les objectifs, tarifs et modalités de formation et inscrivez-vous en ligne.'),
  '/boutique':('Boutique juridique : modèles et documents','Explorez les contrats, actes juridiques, documents d’entreprise et guides pratiques proposés par LEX ASSOCIÉS.'),
- '/bibliotheque':('Bibliothèque juridique','Consultez la bibliothèque LEX ASSOCIÉS : textes juridiques, jurisprudence, ouvrages, fiches de cours et supports pédagogiques.'),
+ '/bibliotheque':('Bibliothèque juridique de Côte d’Ivoire et droit OHADA', 'Recherchez par mot-clé les codes, lois, décrets ivoiriens et actes uniformes OHADA de la bibliothèque de LEX ASSOCIÉS.'),
  '/blog':('Blog juridique et analyses du droit','Retrouvez les articles et analyses LEX ASSOCIÉS sur le droit OHADA, les contrats, les procédures, la fiscalité et la pratique juridique.'),
  '/etudiants':('Ressources juridiques pour étudiants','Fiches de cours, méthodologie, cas pratiques et préparation aux examens : découvrez l’espace étudiants de LEX ASSOCIÉS.'),
  '/professionnels':('Formations et ressources pour professionnels du droit','Explorez les formations et ressources destinées aux avocats, juristes, notaires, commissaires de justice et autres professionnels du droit.'),
  '/entreprises':('Formation et ressources juridiques pour entreprises','Formation des équipes, contrats, gouvernance et conformité : découvrez les ressources LEX ASSOCIÉS pour les entreprises.'),
  '/evenements':('Événements et webinaires juridiques','Découvrez les webinaires, conférences, masterclass et classes virtuelles proposés par LEX ASSOCIÉS.'),
- '/apropos':('À propos de nous','Depuis 2021, LEX ASSOCIÉS forme à la pratique du droit par des parcours ancrés dans les situations professionnelles, en Côte d’Ivoire et dans l’espace OHADA.'),
- '/contact':('Contacts LEX ASSOCIÉS','Contactez LEX ASSOCIÉS par téléphone, WhatsApp ou e-mail au sujet de vos formations et projets juridiques.'),
+ '/apropos':('Notre institut de formation juridique à Abidjan', 'Depuis 2021, les praticiens de LEX ASSOCIÉS accompagnent étudiants et professionnels dans la pratique du droit en Côte d’Ivoire et dans l’espace OHADA.'),
+ '/contact':('Contacter notre équipe à Abidjan', 'Contactez LEX ASSOCIÉS en Côte d’Ivoire par téléphone, WhatsApp ou e-mail pour une inscription ou une formation en entreprise.'),
  '/live':('LEX ASSOCIÉS LIVE','Retrouvez les vidéos, conférences, interviews et échanges autour de la pratique du droit avec LEX ASSOCIÉS.'),
  '/veille':('Veille juridique','Découvrez les ressources de veille juridique proposées par LEX ASSOCIÉS pour suivre les évolutions du droit.'),
- '/formateurs':('Nos formateurs','Avocats, commissaires de justice, magistrats, juristes d’entreprise, inspecteurs du Travail et notaires transmettent leur expérience pratique.'),
+ '/formateurs':('Nos formateurs en pratique juridique', 'Découvrez les praticiens du droit qui interviennent dans les formations de LEX ASSOCIÉS à Abidjan et en ligne.'),
  '/abonnements':('Abonnements et accès aux ressources','Découvrez les offres d’accès aux formations et ressources juridiques de LEX ASSOCIÉS.'),
- '/faq':('Questions fréquentes','Retrouvez les réponses aux questions sur les formations, les ressources et le fonctionnement de la plateforme LEX ASSOCIÉS.'),
+ '/faq':('Questions sur les inscriptions et les certificats', 'Retrouvez les réponses de LEX ASSOCIÉS sur les inscriptions, les modalités de formation et les demandes pour plusieurs collaborateurs.'),
  '/newsletter':('Newsletter juridique','Choisissez vos sujets et inscrivez-vous à la newsletter de LEX ASSOCIÉS pour suivre les formations et publications du cabinet.'),
  '/galerie':('Galerie des formations','Découvrez les photos des sessions de formation organisées par LEX ASSOCIÉS.')}
 PRIVATE={'administration','compte','connexion','inscription','recuperation','panier','paiement','recherche','juridique'}
@@ -39,13 +39,15 @@ def public_items(c):
 def certificate_programs(c):
  return [i for i in public_items(c) if i.get('kind')=='certificate']
 def metadata(c,route,host):
- parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None
+ parsed=urlsplit(route);path=parsed.path.rstrip('/') or '/';base=config()['public_url'].rstrip('/');key=path.split('/')[1];status=200;item=None;certificate=None
  title,description=PAGES.get(path,('Espace privé','Espace personnel de la plateforme LEX ASSOCIÉS.'))
  indexable=path in PAGES and path not in ('/abonnements','/newsletter')
  if path=='/certificats' and parsed.query:
   slug=parse_qs(parsed.query).get('certificat',[''])[0]
   certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
-  if certificate:title=certificate['title'];description=certificate['summary'][:180]
+  if certificate and not certificate.get('demo'):
+   title=certificate['title'];description=str(certificate.get('summary') or title)[:180]
+  elif slug:certificate=None;status=404;title='Certificat introuvable';description='Ce certificat est indisponible.'
  if key=='contenu':
   item=next((i for i in public_items(c) if i['id']==unquote(path.split('/')[-1])),None)
   if item:title=item['title'];description=str(item.get('description') or title)[:180];indexable=not item.get('demo')
@@ -53,14 +55,17 @@ def metadata(c,route,host):
  elif key=='domaine':
   title=unquote(path.split('/')[-1]);description='Formations et ressources LEX ASSOCIÉS : '+title;indexable=False
  elif path not in PAGES and key not in PRIVATE:status=404;title='Page introuvable';description='La page demandée n’existe pas.'
- canonical=base+path;robots='index, follow, max-image-preview:large' if enabled(host) and indexable and not parsed.query and status==200 else 'noindex, follow'
+ canonical=base+path
+ if certificate:canonical+='?certificat='+quote(certificate['id'],safe='')
+ robots='index, follow, max-image-preview:large' if enabled(host) and indexable and (not parsed.query or certificate) and status==200 else 'noindex, follow'
  if key in PRIVATE or status!=200:robots='noindex, nofollow'
  org={'@type':'Organization','@id':base+'/#organization','name':'LEX ASSOCIÉS','url':base+'/','logo':base+'/assets/logo-lex-associes.png'}
+ org.update({'@type':'EducationalOrganization','alternateName':'LEX ASSOCIÉS Abidjan','foundingDate':'2021','address':{'@type':'PostalAddress','addressLocality':'Abidjan','addressCountry':'CI'},'areaServed':'Côte d’Ivoire'})
  graph=[org,{'@type':'WebSite','@id':base+'/#website','name':'LEX ASSOCIÉS','url':base+'/','inLanguage':'fr','publisher':{'@id':org['@id']}}, {'@type':'WebPage','@id':canonical+'#webpage','url':canonical,'name':title,'description':description,'inLanguage':'fr','isPartOf':{'@id':base+'/#website'}}]
  if path!='/':graph.append({'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':1,'name':'Accueil','item':base+'/'},{'@type':'ListItem','position':2,'name':title,'item':canonical}]})
- if item and not item.get('demo') and item['kind']=='formation':graph.append({'@type':'Course','name':title,'description':description,'url':canonical,'provider':{'@id':org['@id']}})
+ if certificate or (item and not item.get('demo') and item['kind']=='formation'):graph.append({'@type':'Course','name':title,'description':description,'url':canonical,'provider':{'@id':org['@id']}})
  if item and not item.get('demo') and item['kind']=='article':graph.append({'@type':'Article','headline':title,'description':description,'url':canonical,'publisher':{'@id':org['@id']},'dateModified':datetime.fromtimestamp(item['updated'],timezone.utc).isoformat()})
- return {'title':title+' | LEX ASSOCIÉS','heading':title,'description':description,'canonical':canonical,'robots':robots,'image':base+'/assets/logo-lex-associes.png','status':status,'structured':{'@context':'https://schema.org','@graph':graph} if indexable and status==200 else None}
+ return {'title':title if path=='/' else title+' | LEX ASSOCIÉS','heading':title,'description':description,'canonical':canonical,'robots':robots,'image':base+'/assets/logo-lex-associes.png','status':status,'structured':{'@context':'https://schema.org','@graph':graph} if indexable and status==200 else None}
 def tags(m):
  e=html.escape
  tags=[f'<title>{e(m["title"])}</title>',f'<meta name="description" content="{e(m["description"])}">',f'<meta name="robots" content="{m["robots"]}">',f'<link rel="canonical" href="{e(m["canonical"])}">']
@@ -75,11 +80,14 @@ def document(c,route,host):
  content=f'<section class="wrap section"><h1>{e(m["heading"])}</h1><p>{e(m["description"])}</p>'
  if key not in PRIVATE and m['status']==200:
   entries=public_items(c)
+  if path=='/':
+   entries=[]
+   content+='<h2>Masterclass de la pratique juridique</h2><p>Depuis 2021, des praticiens du droit accompagnent les étudiants et professionnels en Côte d’Ivoire. <a href="/certificats">Découvrir nos certificats</a></p>'
   if path=='/certificats':
    slug=parse_qs(urlsplit(route).query).get('certificat',[''])[0]
    certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
    if certificate:content+='<h2>Ce que vous allez apprendre</h2><ul>'+''.join('<li>'+e(x)+'</li>' for x in certificate.get('objectives',[]))+'</ul>'
-   else:content+='<div class="grid">'+''.join('<article><h2>'+e(x['title'])+'</h2><p>'+e(str(x.get('summary') or x.get('description') or ''))+'</p></article>' for x in certificate_programs(c))+'</div>'
+   else:content+='<div class="grid">'+''.join('<article><h2><a href="/certificats?certificat='+quote(x['id'],safe='')+'">'+e(x['title'])+'</a></h2><p>'+e(str(x.get('summary') or x.get('description') or ''))+'</p></article>' for x in certificate_programs(c))+'</div>'
   if key=='contenu':
    item=next((i for i in entries if i['id']==unquote(path.split('/')[-1])),None)
    if item:
@@ -99,6 +107,7 @@ def sitemap(c,host):
  if enabled(host):
   base=config()['public_url'].rstrip('/')
   urls=[base+p for p in PAGES if 'noindex' not in metadata(c,p,host)['robots']]
+  urls += [base+'/certificats?certificat='+quote(i['id'],safe='') for i in certificate_programs(c) if not i.get('demo')]
   urls += [base+'/contenu/'+quote(i['id'],safe='') for i in public_items(c) if not i.get('demo') and i['kind'] in KINDS.values()]
  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc></url>' for u in urls)+'</urlset>'
 def robots(host):

@@ -8,10 +8,11 @@
     { "src": "/api/(.*)", "dest": "/api/index.py" },
     { "src": "/assets/(.*)", "dest": "/dist/assets/$1" },
     { "src": "/(app|admin|security|analytics|router-seo|styles)\\.(js|css)", "dest": "/dist/$1.$2" },
+    { "src": "/favicon[.]png", "dest": "/dist/assets/lex-associes-favicon.png" },
     { "src": "/(favicon(-48)?|apple-touch-icon|icon-(192|512))\\.(png|ico|svg)", "dest": "/dist/$1.$4" },
     { "src": "/site\\.webmanifest", "dest": "/dist/site.webmanifest" },
     { "src": "/(robots[.]txt|sitemap[.]xml)", "dest": "/api/index.py" },
-    { "src": "/(formations|certificats|bibliotheque|apropos|contact|formateurs|galerie|faq)?", "dest": "/api/index.py" },
+    { "src": "/(contenu/[^/]+|boutique|blog|etudiants|professionnels|entreprises|evenements|live|veille|formations|certificats|bibliotheque|apropos|contact|formateurs|galerie|faq)?", "dest": "/api/index.py" },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/dist/index.html" }
   ]

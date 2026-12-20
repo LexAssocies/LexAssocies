@@ -313,7 +313,7 @@ class App(SimpleHTTPRequestHandler):
    self.send_response(301);self.send_header('Location','/');self.end_headers();return
   if not path.startswith('/api/') and (path=='/' or not Path(path).suffix):
    with db() as c:
-    if path=='/certificats':publishing.catalogue(c)
+    if path.lstrip('/').split('/')[0] in (*seo.KINDS,'certificats','contenu'):publishing.catalogue(c)
     body,meta=seo.document(c,self.path,self.headers.get('Host',''))
    return self.page_response(body,'text/html',meta['status'],meta['robots'])
   if not path.startswith('/api/'):
