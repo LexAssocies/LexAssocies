@@ -277,7 +277,7 @@ function showRegistrationNotice(){
  popup.setAttribute('aria-labelledby','notice-title');
  popup.innerHTML=`<div class="notice-photo"><img src="/assets/masterclass-session.webp" alt="" width="1120" height="630" fetchpriority="high"></div>
  <button type="button" aria-label="Fermer l’annonce" autofocus>×</button>
- <div class="notice-copy"><span>Session de février 2027</span>
+ <div class="notice-copy"><span style="display:block;line-height:1.35">Session de février 2027<br>Masterclass de la pratique juridique</span>
  <h2 id="notice-title">Les inscriptions sont ouvertes !</h2>
  <p>Vous souhaitez développer vos compétences dans le domaine juridique et vous former à la pratique professionnelle ? LEX ASSOCIÉS vous invite à sa <strong>Masterclass de la pratique juridique</strong>. Exercez-vous sur des cas concrets avec des praticiens du droit, à Abidjan ou en ligne.</p><p>Choisissez votre certificat et inscrivez-vous au plus tard le <strong>12 février 2027</strong>.</p>
  <a href="/certificats">Découvrir nos certificats <span aria-hidden="true">→</span></a></div>`;
