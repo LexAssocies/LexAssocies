@@ -30,7 +30,59 @@ function card(i){const course=i.kind==='formation',article=i.kind==='article',mo
 function safeUrl(s){if(s?.startsWith('assets/'))s='/'+s;return /^(https:\/\/|\/?assets\/|\/api\/(?:file|cover)\/)/.test(s||'')?esc(s):'';}
 function plans(){return `<div class="plans">${items('plan').map(i=>`<article class="plan"><div class="eyebrow">LEX ASSOCIÉS</div><h3>${esc(i.title)}</h3><p>${esc(i.description)}</p><p class="price">${money(i.price)}</p>${button(i.price===0?'Créer mon compte':'Découvrir l’offre',i.price===0?'#/inscription':'#/contenu/'+i.id,'outline')}</article>`).join('')}</div>`;}
 function newsletter(){return `<section class="section newsletter"><div class="wrap two-col"><div><div class="eyebrow">NEWSLETTER LEX ASSOCIÉS</div><h2>Le droit directement<br>dans votre boîte mail.</h2><p>Choisissez les sujets qui vous intéressent pour suivre les publications et les formations du cabinet.</p></div><form data-form="newsletter"><div class="inline-form"><input name="name" placeholder="Votre nom" aria-label="Votre nom" required><input name="email" type="email" placeholder="Votre e-mail" aria-label="Votre e-mail" required></div><div class="interests">${['Droit OHADA','Droit des affaires','Immobilier','Procédures','LBC/FT','Droit du travail','Formations','Actualités juridiques'].map(x=>`<label><input type="checkbox" name="interest" value="${x}">${x}</label>`).join('')}</div><label class="consent"><input name="consent" type="checkbox" required>J’accepte que mon adresse soit utilisée pour la newsletter LEX ASSOCIÉS. Je peux demander mon désabonnement auprès du cabinet.</label><button class="btn" type="submit">M’inscrire à la newsletter</button><div class="feedback" role="status"></div></form></div></section>`;}
-function mountHeroCarousel(){clearInterval(mountHeroCarousel.timer);const slides=$$('.hero-slide'),dots=$$('.hero-dot');if(!slides.length)return;Array.from(slides).slice(1).forEach(s=>s.inert=true);let active=0;const show=index=>{active=index;slides.forEach((slide,n)=>{slide.inert=n!==active;slide.classList.toggle('active',n===active);slide.setAttribute('aria-hidden',n===active?'false':'true');});dots.forEach((dot,n)=>{dot.classList.toggle('active',n===active);dot.setAttribute('aria-pressed',n===active?'true':'false')});};dots.forEach((dot,n)=>dot.addEventListener('click',()=>show(n)));if(slides.length>1&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)mountHeroCarousel.timer=setInterval(()=>show((active+1)%slides.length),1000*(configFor("slides").seconds||5));}
+function mountHeroCarousel(){
+ clearTimeout(mountHeroCarousel.timer);
+ const hero=$('.hero'),slides=$$('.hero-slide'),dots=$$('.hero-dot');
+ if(!hero||slides.length<2)return;
+ let active=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,start=null;
+ const delay=1000*(configFor('slides').seconds||5);
+ const controls=document.createElement('div');
+ controls.className='hero-controls';
+ controls.setAttribute('role','group');
+ controls.setAttribute('aria-label','Commandes du carrousel');
+ const paths=['M15 5l-7 7 7 7','M8 5v14M16 5v14','M9 5l7 7-7 7'];
+ controls.innerHTML=paths.map((path,i)=>`<button type="button" aria-label="${['Image précédente','Mettre en pause','Image suivante'][i]}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></button>`).join('');
+ hero.append(controls);
+ const [prev,toggle,next]=controls.children;
+ function schedule(){
+  clearTimeout(mountHeroCarousel.timer);
+  if(!paused)mountHeroCarousel.timer=setTimeout(()=>{if(hero.isConnected)show(active+1)},delay);
+ }
+ function show(index){
+  active=(index+slides.length)%slides.length;
+  slides.forEach((slide,n)=>{
+   slide.inert=n!==active;
+   slide.classList.toggle('active',n===active);
+   slide.setAttribute('aria-hidden',String(n!==active));
+   dots[n].classList.toggle('active',n===active);
+   dots[n].setAttribute('aria-pressed',String(n===active));
+  });
+  schedule();
+ }
+ function updateToggle(){
+  toggle.title=paused?'Reprendre le défilement':'Mettre en pause';
+  toggle.setAttribute('aria-label',toggle.title);
+  toggle.querySelector('path').setAttribute('d',paused?'M7 4l11 8-11 8Z':paths[1]);
+ }
+ prev.onclick=()=>show(active-1);
+ next.onclick=()=>show(active+1);
+ toggle.onclick=()=>{paused=!paused;updateToggle();schedule()};
+ dots.forEach((dot,n)=>dot.onclick=()=>show(n));
+ hero.addEventListener('touchstart',e=>{
+  start=e.touches.length===1&&!e.target.closest('button')?e.touches[0]:null;
+  if(start)clearTimeout(mountHeroCarousel.timer);
+  else schedule();
+ },{passive:true});
+ hero.addEventListener('touchcancel',()=>{start=null;schedule()},{passive:true});
+ hero.addEventListener('touchend',e=>{
+  if(!start)return;
+  const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)show(active+(dx<0?1:-1));
+  else schedule();
+ },{passive:true});
+ updateToggle();show(0);
+}
 function featuredModuleCard(item){const modules=Array.isArray(item.modules)?item.modules:item.modules?[item.modules]:[];const module=modules[0];return card({...item,title:module?.title||item.title,description:module?.body||item.description,moduleCount:modules.length});}
 let certificatePrograms=[];const initialFields=[
 ['Droit social','Contrats de travail, gestion du personnel et contentieux social.','users','social'],

@@ -397,3 +397,9 @@ body:has(#registration-notice[open]){overflow:hidden}
 .notice-copy a span{font-size:20px}
 .notice-copy a:hover{background:#ffb35c}
 @media(max-height:600px){.notice-photo img{height:30dvh;object-fit:cover;object-position:50% 23%}.notice-copy{padding-bottom:16px}}
+
+.hero-controls{position:absolute;z-index:5;right:clamp(16px,3vw,52px);bottom:16px;display:flex;gap:6px}
+.hero-controls button{display:grid;place-items:center;padding:0;width:42px;height:42px;border-radius:50%;border:1px solid #ffffffa6;background:#08162dbd;color:white;cursor:pointer}
+.hero-controls button:focus-visible{outline:3px solid var(--copper);outline-offset:2px}
+@media(hover:hover){.hero-controls button:hover{background:#066b76}}
+@media(max-width:900px){.hero-controls{top:10px;bottom:auto;right:12px}.hero-controls button:not(:nth-child(2)){display:none}}
