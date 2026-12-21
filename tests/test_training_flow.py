@@ -100,4 +100,7 @@ with server.db() as c:
     assert initial['available']<10
     call('archive',cid=cid,session=initial['session'],version=initial['version'],archived=True)
     assert call('pdf',id=rid,index=0)['file']==first
+    one=load_workbook(io.BytesIO(base64.b64decode(call('export',ids=[rid])['file']))).active
+    assert one.max_row==2 and one['K2'].value=='Payé'
+    rejected('export',ids=['unknown'])
     print('OK')

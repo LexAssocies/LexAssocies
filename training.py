@@ -340,7 +340,11 @@ def handle(c,d,actor,fee,send):
     if action=='list':
         return dict(agenda=agenda_for(records),people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[{k:v for k,v in x.items() if k!='trainer'} for x in records.values() if x.get('slots')],
                     history=[x for x in records.values() if x.get('type')=='mail'])
-    if action=='export':return dict(file=base64.b64encode(export(people.values())).decode())
+    if action=='export':
+        ids=d.get('ids',list(people))
+        if not isinstance(ids,list) or any(not isinstance(i,str) or i not in people for i in ids):
+            raise ValueError('Actualisez la liste des inscriptions avant l’export.')
+        return dict(file=base64.b64encode(export(people[i] for i in dict.fromkeys(ids))).decode())
     if action=='archive':
         row=next((x for x in schedules(d['cid'],records) if x['session']==d['session']),None)
         if not row or row['version']!=d['version'] or type(d['archived'])!=bool:raise ValueError('Actualisez les sessions.')

@@ -1,30 +1,75 @@
 const trainingCall=(action,fields={})=>api('admin/training',{action,...fields});
 const trainingMoney=n=>n==null?'À préciser':n.toLocaleString('fr-FR')+' FCFA';
-async function trainingDownload(action,id,name,index){
- const {file}=await trainingCall(action,{id,index});
+async function trainingDownload(action,id,name,index,ids){
+ const {file}=await trainingCall(action,{id,index,ids});
  const link=document.createElement('a');
  link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(file),x=>x.charCodeAt(0))]));
  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 async function trainingBilling(box,d){
- const {people,history,plans}=await trainingCall('list');
+ const {people,history,plans,agenda}=await trainingCall('list');
  const due=p=>p.number?p.balance||0:p.amount;
  const paid=p=>p.number?p.amount-due(p):0;
  const full=p=>p.number&&!p.balance;
- const sum=fn=>trainingMoney(people.reduce((n,p)=>n+(fn(p)||0),0));
  const panel=document.createElement('section');
  panel.className='admin-order';
- panel.innerHTML=`<h2>Suivi des paiements</h2><div class="admin-metrics">${[
- ['Total attendu · tarifs connus',sum(p=>p.amount)],['Total encaissé',sum(paid)],['Reste à encaisser · tarifs connus',sum(due)],
- ['Paiements intégraux',people.filter(full).length],['Paiements partiels',people.filter(p=>p.balance).length],['Sans versement',people.filter(p=>!p.number).length]
- ].map(([label,n])=>`<article><strong>${n}</strong>${label}</article>`).join('')}</div>
+ panel.innerHTML=`<h2>Suivi des paiements</h2><div class="billing-filters">
+ <label>Certificat<select data-cert><option value="">Tous les certificats</option></select></label>
+ <label>Session<select data-session-filter></select></label>
+ <label>Paiement<select data-payment><option value="">Tous les paiements</option><option value="full">Payé</option><option value="part">Paiement partiel</option><option value="none">Sans versement</option></select></label>
+ <button type="button" class="btn small outline" data-clear>Réinitialiser</button></div>
+ <p data-count role="status"></p><div data-totals></div>
  <div class="actions"><button class="btn outline small">Exporter les inscriptions Excel</button></div>
  <p>Le suivi de la demande est indépendant du paiement. Vérifiez l’encaissement avant de valider.</p>
  <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.dates||p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
  box.prepend(panel);
- panel.querySelector('button').onclick=()=>trainingDownload('export','','inscriptions.xlsx').catch(e=>toast(e.message));
  const kinds={advance:'Avance',balance:'Rappel de reliquat',initial:'Demande et invitation au paiement',payment:'Confirmation de paiement',programme:'Programme',reminder:'Rappel'};
  const forms=[...box.querySelectorAll('[data-registration-id]')];
+ const cert=panel.querySelector('[data-cert]'),session=panel.querySelector('[data-session-filter]'),payment=panel.querySelector('[data-payment]');
+ const download=panel.querySelector('.actions button');
+ const titles=new Map(people.map(p=>[p.cid,p.title]));
+ for(const item of d.items.filter(x=>x.kind==='certificate'&&x.status==='published'))titles.set(item.id,item.title);
+ for(const [id,title] of [...titles].sort((a,b)=>a[1].localeCompare(b[1],'fr')))cert.add(new Option(title,id));
+ const sessionKey=p=>JSON.stringify([p.cid,p.session]);
+ function sessions(){
+  const choices=new Map();
+  for(const [cid,title] of titles){
+   if(cert.value&&cid!==cert.value)continue;
+   let n=0;
+   for(const x of agenda[cid]||[]){
+    const label=x.archived?'Archivée':'Session '+(++n);
+    choices.set(sessionKey(x),label+' · '+x.dates+(cert.value?'':' · '+title));
+   }
+  }
+  for(const p of people)if((!cert.value||cert.value===p.cid)&&!choices.has(sessionKey(p)))
+   choices.set(sessionKey(p),(p.dates||p.session)+(cert.value?'':' · '+p.title));
+  session.replaceChildren(new Option('Toutes les sessions',''));
+  for(const [key,label] of choices)session.add(new Option(label,key));
+ }
+ const tableRows=panel.querySelectorAll('tbody tr');
+ function filter(){
+  const rows=people.filter((p,i)=>{
+   const status=full(p)?'full':p.balance?'part':'none';
+   const match=(!cert.value||cert.value===p.cid)&&(!session.value||session.value===sessionKey(p))&&(!payment.value||payment.value===status);
+   tableRows[i].hidden=!match;
+   return match;
+  });
+  const ids=new Set(rows.map(p=>p.id));
+  for(const form of forms)form.closest('article').hidden=!ids.has(form.dataset.registrationId)&&(!!cert.value||!!session.value||!!payment.value);
+  panel.querySelector('[data-count]').textContent=rows.length?rows.length+' inscription'+(rows.length>1?'s':'')+' sur '+people.length:'Aucune inscription pour cette sélection.';
+  const sum=fn=>trainingMoney(rows.reduce((n,p)=>n+(fn(p)||0),0));
+  panel.querySelector('[data-totals]').innerHTML=`<div class="admin-metrics">${[
+ ['Total attendu · tarifs connus',sum(p=>p.amount)],['Total encaissé',sum(paid)],['Reste à encaisser · tarifs connus',sum(due)],
+ ['Paiements intégraux',rows.filter(full).length],['Paiements partiels',rows.filter(p=>p.balance).length],['Sans versement',rows.filter(p=>!p.number).length]
+ ].map(([label,n])=>`<article><strong>${n}</strong>${label}</article>`).join('')}</div>
+`;
+  download.disabled=!rows.length;
+  download.onclick=()=>trainingDownload('export','','inscriptions.xlsx',undefined,[...ids]).catch(e=>toast(e.message));
+ }
+ cert.onchange=()=>{sessions();filter()};
+ session.onchange=payment.onchange=filter;
+ panel.querySelector('[data-clear]').onclick=()=>{cert.value=payment.value='';cert.onchange()};
+ cert.onchange();
  people.forEach((p,i)=>{
   const form=forms.find(f=>f.dataset.registrationId===p.id);
   if(!form)return;
