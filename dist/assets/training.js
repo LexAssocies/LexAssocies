@@ -90,26 +90,41 @@ async function trainingBilling(box,d){
  });
 }
 async function trainingSessions(box,d){
- const {people,plans}=await trainingCall('list');
+ const {people,plans,agenda}=await trainingCall('list');
  const certs=d.items.filter(c=>c.kind==='certificate'&&c.status==='published').flatMap(c=>{
-  const options=state.agenda?.[c.id];
-  if(!options)return [c];
-  const rows=options.map(x=>({...c,session:x.session,agenda:x}));
-  if(plans.some(x=>x.cid===c.id&&x.session===c.session)&&!rows.some(x=>x.session===c.session))rows.push(c);
-  return rows;
+  const rows=(agenda[c.id]||[]).map(x=>({...c,session:x.session,agenda:x}));
+  if(!rows.length||people.some(p=>p.cid===c.id&&p.session===c.session&&!rows.some(r=>r.session===p.session)))rows.push(c);
+  return [...rows,{...c,fresh:true,session:''}];
  });
- box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">${esc(c.title)} · ${esc(c.agenda?.dates||c.session||'À confirmer')}</option>`).join('')}</select></label><section class="admin-order"></section>`;
+ box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">${esc(c.title)} · ${esc(c.fresh?'+ Nouvelle session':(c.agenda?.archived?'[Archivée] ':'')+(c.agenda?.dates||c.session||'À confirmer'))}</option>`).join('')}</select></label><section class="admin-order"></section>`;
  const select=box.querySelector('select'),area=box.querySelector('section');
  select.onchange=()=>{
   const cert=certs[select.value];if(!cert)return;
   const cid=cert.id,session=cert.session||'À confirmer';
-  const plan=plans.find(x=>x.cid===cid&&x.session===session)||cert.agenda;
-  const paid=people.filter(p=>p.number&&!p.balance&&p.cid===cid&&p.session===session);
-  area.innerHTML=`<h3>${esc(cert.agenda?.dates||session)} · ${paid.length} participant(s) ayant payé</h3><p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
-  <form>${cert.agenda?`<label>Fin des inscriptions incluse<input type="date" name="deadline" required value="${esc(cert.agenda.deadline)}"></label>`:''}<div class="form-grid"><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
+  const plan=cert.fresh?null:plans.find(x=>x.cid===cid&&x.session===session)||cert.agenda;
+  const group=people.filter(p=>!cert.fresh&&p.cid===cid&&p.session===session);
+  const paid=group.filter(p=>p.number&&!p.balance);
+  area.innerHTML=`<h3>${cert.fresh?'Nouvelle session':esc(cert.agenda?.dates||session)}</h3>
+  ${cert.agenda?`<button type="button" data-archive class="btn small outline">${cert.agenda.archived?'Restaurer':'Archiver'} la session</button>`:''}
+  <details><summary>${group.length} demande(s) · ${paid.length} inscription(s) confirmée(s)</summary>
+  <ul>${group.map(p=>`<li>${esc(p.name)} · ${esc(p.mode)} · ${!p.number?'En attente':p.balance?'Avance versée':'Payé'}</li>`).join('')}</ul></details>
+  <p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
+  <form><div class="form-grid"><label>Fin des inscriptions incluse<input type="date" name="deadline" required value="${esc(cert.agenda?.deadline||'')}"></label>
+  <label>Places disponibles au total<input type="number" name="capacity" min="${Math.max(1,paid.length)}" max="10000" required value="${cert.agenda?.capacity||10}"></label>
+  <label>Formateur<input name="trainer" maxlength="120" value="${esc(cert.agenda?.trainer??cert.trainer??'')}"></label><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
   <label>Visioconférence<input name="link" type="url" placeholder="https://…" value="${esc(plan?.link||'')}"></label></div>
   <div data-slots></div><button class="btn small outline" type="button">+ Ajouter une séance</button><p role="status"></p><button class="btn">Publier les dates et notifier les participants</button></form>`;
   const form=area.querySelector('form'),status=form.querySelector('[role=status]');
+  if(cert.agenda){
+   const archive=area.querySelector('[data-archive]');
+   archive.onclick=async()=>{
+    if(!confirm(archive.textContent+' ? Les dossiers et paiements seront conservés.'))return;
+    archive.disabled=true;
+    try{await trainingCall('archive',{cid,session,version:cert.agenda.version,archived:!cert.agenda.archived});await render()}
+    catch(e){alert(e.message);archive.disabled=false}
+   };
+   if(cert.agenda.archived){form.remove();return}
+  }
   function add(s={}){
    const row=document.createElement('div');row.className='form-grid';row.style.margin='16px 0';
    row.innerHTML=`<label>Date<input required type="date" value="${esc(s.day||'')}"></label><label>Début<input required type="time" value="${esc(s.start||'')}"></label><label>Fin<input required type="time" value="${esc(s.end||'')}"></label><button class="btn small outline" type="button">Retirer</button>`;
@@ -124,7 +139,7 @@ async function trainingSessions(box,d){
    if(!confirm('Publier le programme et notifier '+paid.length+' participant(s) ?'))return;
    const btn=form.lastElementChild;btn.disabled=select.disabled=true;
    try{
-    await trainingCall('publish',{cid,session,slots,version:plan?.version||0,...Object.fromEntries(new FormData(form))});
+    await trainingCall('publish',{new:!!cert.fresh,cid,session,slots,version:plan?.version||0,...Object.fromEntries(new FormData(form))});
     let failed=0;
     for(const [i,p] of paid.entries()){
      status.textContent='Programme publié · Notification '+(i+1)+' / '+paid.length;

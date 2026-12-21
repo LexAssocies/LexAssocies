@@ -162,6 +162,7 @@ def mail(p,plan,kind,slot=None):
     title={'advance':'Confirmation de réception de votre avance','balance':'Rappel du reliquat de votre formation','payment':'Votre paiement est confirmé','programme':'Votre programme de formation est disponible','reminder':'Rappel de votre prochaine séance'}[kind]
     hello='Bonjour '+(p['civility']+' '+p['name']).strip()+','
     rows=[('Certificat',p['title']),('Session',p.get('dates',p['session'])),('Participation',p['mode']),('Lieu ou accès',place)]
+    if plan and plan.get('trainer'):rows.append(('Formateur',plan['trainer']))
     attachments=[]
     def attach(name,content):
         attachments.append(dict(filename=name,content=base64.b64encode(content).decode()))
@@ -209,22 +210,36 @@ def label(slots):
 
 def schedules(cid,records):
     result=[]
-    for row in AGENDA.get(cid,[]):
-        session=label(row['slots'])
+    rows=list(AGENDA.get(cid,[]))
+    ids={label(r['slots']) for r in rows}
+    rows.extend(r for r in records.values() if r.get('cid')==cid and r.get('slots') and r.get('deadline') and r['session'] not in ids)
+    for row in rows:
+        session=row.get('session') or label(row['slots'])
         plan=records.get(key('plan',cid,session),{})
         slots=plan.get('slots',row['slots'])
         minutes=sum(int((datetime.fromisoformat(x['day']+'T'+x['end'])-start(x)).total_seconds()/60) for x in slots)
-        result.append(dict(cid=cid,session=session,dates=label(slots),deadline=plan.get('deadline',row['deadline']),
+        capacity=plan.get('capacity',10)
+        used=sum(1 for x in records.values() if x.get('cid')==cid and x.get('number') and not x.get('balance') and
+                 (x.get('session')==session or (x.get('session')=='Février 2027' and row is rows[0] and not records.get(key('plan',cid,'Février 2027')))))
+        trainer='Me Dakoury' if cid in ('actes-procedure','injonction-payer','saisie-conservatoire') else 'Me Keasson' if cid in AGENDA else ''
+        result.append(dict(cid=cid,session=session,capacity=capacity,available=max(0,capacity-used),trainer=plan.get('trainer',trainer),
+            archived=records.get(key('archive',cid,session),{}).get('archived',False),dates=label(slots),deadline=plan.get('deadline',row['deadline']),
             venue=plan.get('venue','Riviera Palmeraie, Ma Brioche d’Or'),slots=slots,updated=plan.get('updated','2026-12-20T00:00:00'),version=plan.get('version',0),
             duration=f"{minutes//60} h"+(f" {minutes%60:02}" if minutes%60 else '')+f" en {len(slots)} séances"))
     return result
 
+def agenda_for(records):
+    ids=set(AGENDA)|{x['cid'] for x in records.values() if x.get('slots') and x.get('deadline')}
+    return {cid:sorted(schedules(cid,records),key=lambda x:start(x['slots'][0])) for cid in ids}
+
 def public_agenda(c):
     if cloud_state.enabled():
-        ids=','.join(key('plan',cid,label(r['slots'])) for cid,rows in AGENDA.items() for r in rows)
-        records={x['id']:x['payload'] for x in remote.request('/rest/v1/contents?kind=eq.training_private&select=id,payload&id=in.('+ids+')') or []}
+        fields='cid,session,slots,deadline,trainer,venue,capacity,updated,version,archived,number,balance'
+        projection=','.join(f'{k}:payload->{k}' for k in fields.split(','))
+        query='contents?kind=eq.training_private&status=eq.draft&or=(payload->>cid.not.is.null,payload->>archived.not.is.null)&order=id&select=id,created_at,'+projection
+        records={r['id']:{k:v for k,v in r.items() if v is not None} for r in publishing.rows(query.replace('>', '%3E'))}
     else:records=read(c)
-    return {cid:schedules(cid,records) for cid in AGENDA}
+    return {cid:[x for x in rows if not x['archived']] for cid,rows in agenda_for(records).items()}
 
 def plan_for(records,p):
     cid,session=p['cid'],p['session']
@@ -235,11 +250,12 @@ def plan_for(records,p):
     return next((x for x in options if x['session']==session),None)
 
 def select_session(c,cid,cert,choice,today,planned):
-    if cid not in AGENDA:return cert
-    plan=next((x for x in public_agenda(c)[cid] if x['session']==choice),None)
-    if not plan:raise ValueError('Choisissez une session disponible.')
+    agenda=public_agenda(c)
+    if cid not in agenda:return cert
+    plan=next((x for x in agenda[cid] if x['session']==choice),None)
+    if not plan or not plan["available"]:raise ValueError('Choisissez une session disponible.')
     if max(today,planned)>plan['deadline']:raise ValueError('La date limite de cette session est dépassée.')
-    return dict(cert,session=plan['session'],dates=plan['dates'],training_duration=plan['duration'],venue=plan['venue'],slots=plan['slots'],deadline=plan['deadline'])
+    return dict(cert,trainer=plan["trainer"],session=plan['session'],dates=plan['dates'],training_duration=plan['duration'],venue=plan['venue'],slots=plan['slots'],deadline=plan['deadline'])
 
 def dated(records,p):
     plan=plan_for(records,p)
@@ -266,7 +282,11 @@ def deliver(c,records,p,kind,send,slot=None,manual=False):
     records[event]=log
     return log['ok']
 
+def archived(records,p):
+    return records.get(key('archive',p['cid'],p['session']),{}).get('archived',False)
+
 def pending(records,p):
+    if archived(records,p):return []
     plan=plan_for(records,p)
     if p.get('balance'):
         if key(p['id'],'advance',p['number']) not in records:return [('advance',None)]
@@ -320,19 +340,32 @@ def handle(c,d,actor,fee,send):
     people=participants(c,records,fee)
     action=d['action']
     if action=='list':
-        return dict(people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[x for x in records.values() if x.get('slots')],
+        return dict(agenda=agenda_for(records),people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[x for x in records.values() if x.get('slots')],
                     history=[x for x in records.values() if x.get('type')=='mail'])
     if action=='export':return dict(file=base64.b64encode(export(people.values())).decode())
+    if action=='archive':
+        row=next((x for x in schedules(d['cid'],records) if x['session']==d['session']),None)
+        if not row or row['version']!=d['version'] or type(d['archived'])!=bool:raise ValueError('Actualisez les sessions.')
+        store(c,{key('archive',d['cid'],d['session']):dict(archived=d['archived'],actor=actor)},True)
+        return dict(ok=True)
     if action=='publish':
+        if d.get('new'):d=dict(d,session='session-'+uuid.uuid4().hex)
         plan=validate_plan(d)
         cert=c.execute("SELECT payload FROM items WHERE id=? AND kind='certificate' AND status='published'",(plan['cid'],)).fetchone()
         options=schedules(plan['cid'],records)
         selected=next((x for x in options if x['session']==plan['session']),None)
-        if selected:
-            deadline=datetime.strptime(d.get('deadline') or selected['deadline'],'%Y-%m-%d')
+        if selected and selected['archived']:raise ValueError('Restaurez cette session avant modification.')
+        if selected or d.get('new') or d.get('deadline'):
+            if any(x['session']!=plan['session'] and not x['archived'] and x['slots']==plan['slots'] for x in options):raise ValueError('Ce programme existe déjà.')
+            base=selected or {}
+            capacity=int(d.get('capacity',base.get('capacity',10)))
+            trainer=d.get('trainer',base.get('trainer','')).strip()
+            if not 1<=capacity<=10000 or capacity<base.get('capacity',0)-base.get('available',0) or len(trainer)>120:raise ValueError('Vérifiez le formateur et le nombre de places confirmées.')
+            plan.update(capacity=capacity,trainer=trainer)
+            deadline=datetime.strptime(d.get('deadline') or base.get('deadline',''),'%Y-%m-%d')
             if deadline.date()>=start(plan['slots'][0]).date():raise ValueError('La clôture doit précéder la première séance.')
             plan['deadline']=deadline.date().isoformat()
-        if not cert or (not selected and (json.loads(cert[0]).get('session') or 'À confirmer')!=plan['session']):
+        if not cert or (not selected and not d.get("new") and (json.loads(cert[0]).get('session') or 'À confirmer')!=plan['session']):
             raise ValueError('Vérifiez la session du certificat.')
         ident=key('plan',plan['cid'],plan['session'])
         prev=records.get(ident,{})
@@ -343,6 +376,7 @@ def handle(c,d,actor,fee,send):
         return dict(ok=True)
     rid=str(uuid.UUID(d['id']))
     p=people[rid]
+    if action!='pdf' and archived(records,p):raise ValueError('Cette session est archivée.')
     if action=='pay':
         entries=ledger(records,rid)
         if entries and not p.get('balance'):raise ValueError('Paiement déjà enregistré.')
@@ -364,7 +398,12 @@ def handle(c,d,actor,fee,send):
         p=dict(p,index=len(entries),prior=total-remaining,received=amount,balance=remaining-amount,amount=total,method=method,date=day.strftime('%d/%m/%Y'),reference=ref,
                  number=f'RP-LEX-{day.year}-'+rid.replace('-','').upper()+'-'+str(len(entries)+1),actor=actor)
         receipt(p)
-        store(c,{payment_key(rid,len(entries)):p,key('ref',method,ref.casefold()):dict(rid=rid)})
+        batch={payment_key(rid,len(entries)):p,key('ref',method,ref.casefold()):dict(rid=rid)}
+        row=next((x for x in schedules(p['cid'],records) if x['session']==p['session']),None)
+        if row:
+            if not row['available']:raise ValueError('Session complète.')
+            if not p['balance']:batch[key('seat',p['cid'],p['session'],row['capacity']-row['available'])]=dict(rid=rid)
+        store(c,batch)
         return dict(ok=deliver(c,records,p,'advance' if p['balance'] else 'payment',send),balance=p['balance'])
     if not p.get('number'):raise ValueError('Validez le paiement au préalable.')
     if 'index' in d:

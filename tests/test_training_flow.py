@@ -83,4 +83,20 @@ with server.db() as c:
         assert call('pdf',id=rid,index=0)['file']==first
         assert call('pdf',id=rid,index=1)['file']!=first
         t.tick(c,send)
+    cid=plan['cid']
+    extra=dict(plan,new=True,trainer='Test',capacity=2,slots=[dict(s,day='2032-04-20')],deadline='2032-04-19')
+    call('publish',**extra)
+    rejected('publish',**extra)
+    row=next(x for x in t.public_agenda(c)[cid] if x['trainer']=='Test')
+    assert row['available']==2 and 'link' not in row and 'actor' not in row
+    flags=dict(cid=cid,session=row['session'],version=row['version'])
+    call('archive',archived=True,**flags)
+    assert row not in t.public_agenda(c)[cid]
+    assert any(x['archived'] for x in call('list')['agenda'][cid])
+    call('archive',archived=False,**flags)
+    assert row in t.public_agenda(c)[cid]
+    initial=next(x for x in t.public_agenda(c)[cid] if x['session']==plan['session'])
+    assert initial['available']<10
+    call('archive',cid=cid,session=initial['session'],version=initial['version'],archived=True)
+    assert call('pdf',id=rid,index=0)['file']==first
     print('OK')

@@ -403,3 +403,22 @@ body:has(#registration-notice[open]){overflow:hidden}
 .hero-controls button:focus-visible{outline:3px solid var(--copper);outline-offset:2px}
 @media(hover:hover){.hero-controls button:hover{background:#066b76}}
 @media(max-width:900px){.hero-controls{top:10px;bottom:auto;right:12px}.hero-controls button:not(:nth-child(2)){display:none}}
+
+.certificate-detail .detail-aside:has(.lex-agenda){position:static;min-width:0}
+.lex-agenda{margin:22px 0;font-size:14px;text-align:left}
+.lex-agenda h3{margin:0;font-size:18px}
+.lex-agenda details{margin-top:12px;border:1px solid #d7e3e6;border-radius:12px;background:white;overflow:hidden}
+.lex-agenda details[open]{border-color:#087782}
+.lex-agenda summary{display:grid;gap:5px;cursor:pointer;position:relative;padding:15px 36px 15px 15px}
+.lex-agenda summary::-webkit-details-marker{display:none}
+.lex-agenda summary:after{content:'+';position:absolute;right:14px;top:12px;font-size:21px;color:#087782}
+.lex-agenda details[open] summary{background:#f1fafa}
+.lex-agenda details[open] summary:after{content:'−'}
+.lex-agenda details>div{padding:4px 15px 15px}
+.lex-agenda .session-state{justify-self:start;font-size:11px;font-weight:600;border-radius:20px;color:#126243;background:#dff7eb;padding:3px 9px}
+.lex-agenda .closed{color:#962929;background:#feeaea}
+.lex-agenda .soon{color:#953900;background:#ffedd6}
+.lex-slot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:11px 0;border-bottom:1px solid #e3ecee;font-size:13px}
+.lex-slot span{color:#066974;white-space:nowrap}
+.lex-agenda details p{margin:10px 0;font-size:13px}
+.lex-agenda .btn{width:100%;white-space:normal;height:auto}
