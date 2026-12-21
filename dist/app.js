@@ -128,9 +128,65 @@ function certificateBelongsToDomain(item,domain){
  if(item.category===(field?.title||domain))return true;
  if(Object.hasOwn(groups,domain))return groups[domain].includes(item.id);
  return domain==='social'?item.category==='Droit social'||['gestion-personnel','contentieux-social'].includes(item.id):domain==='procedures'?['actes-procedure','injonction-payer','saisie-conservatoire'].includes(item.id)||['Procédures juridiques','Recouvrement de créances'].includes(item.category):domain==='affaires'?['actes-affaires','constitution-entreprises'].includes(item.id)||['Droit des affaires','Droit des sociétés'].includes(item.category):false;}
-function certificatesPage(params){const slug=params.get('certificat');if(slug){const item=certificatePrograms.find(x=>x.id===slug);if(item){certificateDetail(item);return;}main.innerHTML=banner('Certificat introuvable')+`<section class="wrap section">${button('Voir les certificats','#/certificats')}</section>`;return;}const domain=params.get('domaine')||'';const list=certificatePrograms.filter(x=>certificateBelongsToDomain(x,domain));main.innerHTML=banner('Nos certificats')+`<section class="section wrap"><div class="certificate-promise"><p>Depuis 2021, LEX ASSOCIÉS accompagne étudiants et professionnels dans le passage de la connaissance du droit à sa pratique.</p><div class="certificate-promise-tags"><span>100 % pratique</span><span>Présentiel et en ligne</span><span>Formateurs praticiens</span></div></div>${domain?`<p><a class="text-link" href="#/certificats">Voir tous nos certificats</a></p>`:''}<div class="grid certificate-grid certificates-list">${list.map(certificateCard).join('')}</div></section>`;}
+function certificatesPage(params){const slug=params.get('certificat');if(slug){const item=certificatePrograms.find(x=>x.id===slug);if(item){certificateDetail(item);return;}main.innerHTML=banner('Certificat introuvable')+`<section class="wrap section">${button('Voir les certificats','#/certificats')}</section>`;return;}const domain=params.get('domaine')||'';const list=certificatePrograms.filter(x=>certificateBelongsToDomain(x,domain));main.innerHTML=banner('Nos certificats')+`<section class="section wrap"><div class="certificate-promise"><p>Depuis 2021, LEX ASSOCIÉS accompagne étudiants et professionnels dans le passage de la connaissance du droit à sa pratique.</p><div class="certificate-promise-tags"><span>100 % pratique</span><span>Présentiel et en ligne</span><span>Formateurs praticiens</span></div></div>${domain?`<p><a class="text-link" href="#/certificats">Voir tous nos certificats</a></p>`:''}<div class="grid certificate-grid certificates-list">${list.map(certificateCard).join('')}</div></section>`;
+ const h=main.querySelector('.page-banner h1');
+ h.insertAdjacentHTML('afterend',`<button class="btn lc-open" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18M7 15h3m3 0h3"/></svg>Calendrier des formations</button>`);
+ h.nextElementSibling.onclick=openTrainingCalendar;
+}
 const certificateSchedule={duration:'6 heures en 2 séances',venue:'Riviera Palmeraie, Ma Brioche d’or'};
 const agendaDate=d=>d.split('-').reverse().join('/');
+function openTrainingCalendar(){
+ const events=certificatePrograms.flatMap(cert=>(state.agenda?.[cert.id]||[]).flatMap(session=>
+  session.slots.map(slot=>({cert,session,...slot})))).sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+ const today=new Date().toISOString().slice(0,10);
+ let selected=(events.find(e=>e.day>=today)||events.at(-1))?.day||today;
+ const month=new Date(selected.slice(0,7)+'-01T00:00:00Z');
+ const fmt=(date,opts={dateStyle:'full'})=>date.toLocaleDateString('fr-FR',{timeZone:'UTC',...opts});
+ const dialog=document.createElement('dialog');
+ dialog.className='lc';
+ dialog.setAttribute('aria-labelledby','lc-title');
+ dialog.innerHTML=`<div class="lc-head"><h2 id="lc-title">Calendrier des formations</h2><button aria-label="Fermer">×</button></div>
+ <div class="lc-layout"><div><div class="lc-nav"><button aria-label="Mois précédent">‹</button><strong aria-live="polite"></strong><button aria-label="Mois suivant">›</button></div>
+ <div class="lc-days"></div><small>● &nbsp;Jour de formation</small></div>
+ <section aria-live="polite"></section></div>`;
+ document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ const grid=dialog.querySelector('.lc-days'),panel=dialog.querySelector('section');
+ function choose(day){
+  selected=day;
+  grid.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.day===day)));
+  panel.innerHTML=day?`<h3>${fmt(new Date(day))}</h3><small>Heure d’Abidjan (GMT)</small>`:'<p>Aucune séance prévue ce mois-ci.</p>';
+  for(const e of events.filter(e=>e.day===day)){
+   const x=e.session,closed=x.deadline<today||x.available===0||day<today;
+   panel.insertAdjacentHTML('beforeend',`<article><b>${esc(e.start)} – ${esc(e.end)}</b><h4>${esc(e.cert.title)}</h4>
+   <p>${esc(x.venue)} · ou en ligne</p><p>Session du ${esc(x.dates)}</p>
+   ${closed?`<strong>${x.available===0?'Complet':'Inscriptions closes'}</strong>`:`<p>${x.available===1?'1 place disponible':x.available+' places disponibles'}</p>
+   <button class="btn" data-action="register-course" data-session="${esc(x.session)}" data-id="certificate:${esc(e.cert.id)}" data-title="${esc(e.cert.title)}">S’inscrire</button>`}</article>`);
+  }
+  panel.scrollTop=0;
+ }
+ panel.onclick=e=>{if(e.target.closest('[data-action]'))dialog.close()};
+ function draw(){
+  const prefix=month.toISOString().slice(0,7);
+  dialog.querySelector('.lc-nav strong').textContent=fmt(month,{month:'long',year:'numeric'});
+  const days=new Set(events.filter(e=>e.day.startsWith(prefix)).map(e=>e.day));
+  grid.innerHTML='Lu Ma Me Je Ve Sa Di'.split(' ').map(d=>`<span>${d}</span>`).join('')+'<i></i>'.repeat((month.getUTCDay()+6)%7);
+  const d=new Date(month);
+  while(d.getUTCMonth()===month.getUTCMonth()){
+   const day=d.toISOString().slice(0,10);
+   grid.insertAdjacentHTML('beforeend',`<button data-day="${day}" aria-label="${fmt(d)}" ${days.has(day)?'':'disabled'}>${d.getUTCDate()}</button>`);
+   d.setUTCDate(d.getUTCDate()+1);
+  }
+  choose(days.has(selected)?selected:[...days][0]);
+ }
+ grid.onclick=e=>{if(e.target.dataset.day)choose(e.target.dataset.day)};
+ dialog.querySelectorAll('.lc-nav button').forEach((btn,i)=>btn.onclick=()=>{
+  month.setUTCMonth(month.getUTCMonth()+(i?1:-1));draw();
+ });
+ draw();
+ dialog.showModal();
+}
 function openSessions(id){
  const today=new Date().toISOString().slice(0,10);
  return (state.agenda?.[id]||[]).filter(x=>x.deadline>=today&&x.available!==0);
