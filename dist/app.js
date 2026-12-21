@@ -203,7 +203,7 @@ function agendaDetails(item){
  return `<details ${first===x?'open':''}><summary><span class="session-line"><span class="session-state ${closed?'closed':days<=7?'soon':''}">${days<0?'Inscriptions closes':closed?'Complet':days<=7?'Clôture proche':'Inscriptions ouvertes'}</span><span class="session-number">Session ${i+1}</span></span>
  <strong>${esc(x.dates)}</strong><small>${esc(x.duration)}${closed||x.available==null?'':' · '+x.available+' place'+(x.available===1?' disponible':'s disponibles')}</small></summary>
  <div>${x.slots.map(y=>`<div class="lex-slot"><b>${date(y.day)}</b><span>${esc(y.start)} – ${esc(y.end)}</span></div>`).join('')}
- <p><b>Lieu en présentiel</b><br>${esc(x.venue)}</p><p><b>Formateur</b><br>${esc(x.trainer||item.trainer||'À confirmer')}</p>
+ <p><b>Lieu en présentiel</b><br>${esc(x.venue)}</p>
  ${closed?'':`<p>Inscription jusqu’au <b>${agendaDate(x.deadline)}</b> inclus</p><button class="btn" type="button" data-action="register-course" data-session="${esc(x.session)}" data-id="certificate:${esc(item.id)}" data-title="${esc(item.title)}">S’inscrire à cette session</button>`}</div></details>`
  }).join('')||'<p>Les prochaines dates seront annoncées prochainement.</p>'}</section>`;
 }

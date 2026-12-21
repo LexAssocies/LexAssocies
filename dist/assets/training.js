@@ -111,7 +111,7 @@ async function trainingSessions(box,d){
   <p>Horaires d’Abidjan. Les participants en ligne reçoivent uniquement le lien de connexion. Rappel de reliquat à J−3 pour les paiements partiels. Rappel automatique dans les 24 heures précédant chaque séance.</p>
   <form><div class="form-grid"><label>Fin des inscriptions incluse<input type="date" name="deadline" required value="${esc(cert.agenda?.deadline||'')}"></label>
   <label>Places disponibles au total<input type="number" name="capacity" min="${Math.max(1,paid.length)}" max="10000" required value="${cert.agenda?.capacity||10}"></label>
-  <label>Formateur<input name="trainer" maxlength="120" value="${esc(cert.agenda?.trainer??cert.trainer??'')}"></label><label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
+  <label>Lieu en présentiel<input name="venue" required maxlength="250" value="${esc(plan?.venue||cert.venue||'Riviera Palmeraie, Ma Brioche d’Or')}"></label>
   <label>Visioconférence<input name="link" type="url" placeholder="https://…" value="${esc(plan?.link||'')}"></label></div>
   <div data-slots></div><button class="btn small outline" type="button">+ Ajouter une séance</button><p role="status"></p><button class="btn">Publier les dates et notifier les participants</button></form>`;
   const form=area.querySelector('form'),status=form.querySelector('[role=status]');

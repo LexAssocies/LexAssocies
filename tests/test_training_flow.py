@@ -87,7 +87,8 @@ with server.db() as c:
     extra=dict(plan,new=True,trainer='Test',capacity=2,slots=[dict(s,day='2032-04-20')],deadline='2032-04-19')
     call('publish',**extra)
     rejected('publish',**extra)
-    row=next(x for x in t.public_agenda(c)[cid] if x['trainer']=='Test')
+    row=next(x for x in t.public_agenda(c)[cid] if x['slots']==extra['slots'])
+    assert 'trainer' not in row and all('trainer' not in x for x in call('list')['plans'])
     assert row['available']==2 and 'link' not in row and 'actor' not in row
     flags=dict(cid=cid,session=row['session'],version=row['version'])
     call('archive',archived=True,**flags)

@@ -143,7 +143,6 @@ def notify_candidate(name,mail,title,mode,profession,cert,site=None):
  rows=[('Certificat',title),('Profil',profile),('Session',cert.get('dates') or cert.get('session') or 'À confirmer'),
        ('Durée',cert.get('training_duration') or '6 heures en 2 séances'),('Type de formation',mode),
        ('Lieu','À distance' if mode=='En ligne' else cert.get('venue') or 'Riviera Palmeraie, Ma Brioche d’Or')]
- if cert.get('trainer'):rows.append(('Formateur',cert['trainer']))
  if cert.get('slots'):
   rows.extend([(x['day'][8:]+'/'+x['day'][5:7]+' (Abidjan)',x['start']+' – '+x['end']) for x in cert['slots']])
  heading='Votre inscription est enregistrée !'
