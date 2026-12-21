@@ -465,3 +465,7 @@ dialog.lc{width:min(820px,95vw);max-width:95vw;max-height:92dvh;padding:0;border
 .billing-filters label{display:grid;gap:6px;min-width:0;font-weight:600;font-size:13px}
 .billing-filters select{min-width:0;width:100%;text-overflow:ellipsis;font-weight:400}
 .admin-order [hidden]{display:none!important}
+
+.detail-grid.certificate-detail.certificate-compact{display:block;max-width:780px}
+.certificate-compact .detail-aside{width:100%;max-width:none}
+.certificate-card:not(:has(.certificate-photo)){border-top:4px solid #087782}

@@ -86,8 +86,8 @@ def document(c,route,host):
   if path=='/certificats':
    slug=parse_qs(urlsplit(route).query).get('certificat',[''])[0]
    certificate=next((x for x in certificate_programs(c) if x.get('id')==slug),None)
-   if certificate:content+='<h2>Ce que vous allez apprendre</h2><ul>'+''.join('<li>'+e(x)+'</li>' for x in certificate.get('objectives',[]))+'</ul>'
-   else:content+='<div class="grid">'+''.join('<article><h2><a href="/certificats?certificat='+quote(x['id'],safe='')+'">'+e(x['title'])+'</a></h2><p>'+e(str(x.get('summary') or x.get('description') or ''))+'</p></article>' for x in certificate_programs(c))+'</div>'
+   if certificate and certificate.get('objectives'):content+='<h2>Ce que vous allez apprendre</h2><ul>'+''.join('<li>'+e(x)+'</li>' for x in certificate.get('objectives',[]))+'</ul>'
+   elif not certificate:content+='<div class="grid">'+''.join('<article><h2><a href="/certificats?certificat='+quote(x['id'],safe='')+'">'+e(x['title'])+'</a></h2><p>'+e(str(x.get('summary') or x.get('description') or ''))+'</p></article>' for x in certificate_programs(c))+'</div>'
   if key=='contenu':
    item=next((i for i in entries if i['id']==unquote(path.split('/')[-1])),None)
    if item:

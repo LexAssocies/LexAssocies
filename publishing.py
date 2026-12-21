@@ -9,7 +9,7 @@ import cloud_state
 ROOT=Path(__file__).parent
 BOOKS=json.loads((ROOT/'library-books.json').read_text(encoding='utf8'))
 CERTS=json.loads((ROOT/'certificate-programs.json').read_text(encoding='utf8'))
-DEFAULTS=BOOKS+[dict(x,kind='certificate',session='Février 2027') for x in CERTS]
+DEFAULTS=BOOKS+[dict(x,kind='certificate',session=x.get('session','Février 2027')) for x in CERTS]
 def catalogue(c):
     if cloud_state.enabled():cloud_state.sync_catalogue(c)
     for x in DEFAULTS:

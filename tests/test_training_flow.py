@@ -20,7 +20,8 @@ def rejected(action,**args):
 with server.db() as c:
     server.publishing.catalogue(c)
     agenda=t.public_agenda(c)
-    assert len(agenda)==7 and all(len(plans)==3 for plans in agenda.values())
+    assert len(agenda)==9 and sum(map(len,agenda.values()))==25
+    assert len(agenda['montage-dossier-appel-offres'])==1 and len(agenda['contrats-immobiliers'])==3
     for cid,plans in agenda.items():
         for session in plans:
             end=session['deadline']

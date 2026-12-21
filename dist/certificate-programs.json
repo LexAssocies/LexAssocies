@@ -166,5 +166,39 @@
       "Mises en situation",
       "Analyse de documents juridiques"
     ]
+  },
+  {
+    "id": "contrats-immobiliers",
+    "number": "08",
+    "title": "Maîtrise de contrats immobiliers",
+    "category": "Droit immobilier",
+    "summary": "Masterclass sur les contrats immobiliers, en présentiel à Abidjan ou en ligne.",
+    "objectives": [],
+    "image": "",
+    "format": "En présentiel et en ligne",
+    "public": "Professionnels du droit et étudiants en droit",
+    "professional_fee": 70000,
+    "student_fee": 70000,
+    "fees": "70 000 FCFA",
+    "session": "Selon la session",
+    "training_duration": "Selon la session",
+    "venue": "Riviera Palmeraie, Ma Brioche d’Or"
+  },
+  {
+    "id": "montage-dossier-appel-offres",
+    "number": "09",
+    "title": "Montage de dossier d’appel d’offres",
+    "category": "Appels d’offres",
+    "summary": "Masterclass sur le montage d’un dossier d’appel d’offres, en présentiel à Abidjan ou en ligne.",
+    "objectives": [],
+    "image": "",
+    "format": "En présentiel et en ligne",
+    "public": "Professionnels du droit et étudiants en droit",
+    "professional_fee": 40000,
+    "student_fee": 40000,
+    "fees": "40 000 FCFA",
+    "session": "Selon la session",
+    "training_duration": "Selon la session",
+    "venue": "Riviera Palmeraie, Ma Brioche d’Or"
   }
 ]
