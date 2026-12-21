@@ -197,10 +197,10 @@ function agendaDetails(item){
  const date=d=>new Date(d+'T00:00:00Z').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
  const today=Date.parse(new Date().toISOString().slice(0,10));
  return `<section class="lex-agenda"><h3>Programme de formation</h3><small>Horaires d’Abidjan (GMT)</small>
- ${rows.map(x=>{
+ ${rows.map((x,i)=>{
  const days=(Date.parse(x.deadline)-today)/86400000;
  const closed=days<0||x.available===0;
- return `<details ${first===x?'open':''}><summary><span class="session-state ${closed?'closed':days<=7?'soon':''}">${days<0?'Inscriptions closes':closed?'Complet':days<=7?'Clôture proche':'Inscriptions ouvertes'}</span>
+ return `<details ${first===x?'open':''}><summary><span class="session-line"><span class="session-state ${closed?'closed':days<=7?'soon':''}">${days<0?'Inscriptions closes':closed?'Complet':days<=7?'Clôture proche':'Inscriptions ouvertes'}</span><span class="session-number">Session ${i+1}</span></span>
  <strong>${esc(x.dates)}</strong><small>${esc(x.duration)}${closed||x.available==null?'':' · '+x.available+' place'+(x.available===1?' disponible':'s disponibles')}</small></summary>
  <div>${x.slots.map(y=>`<div class="lex-slot"><b>${date(y.day)}</b><span>${esc(y.start)} – ${esc(y.end)}</span></div>`).join('')}
  <p><b>Lieu en présentiel</b><br>${esc(x.venue)}</p><p><b>Formateur</b><br>${esc(x.trainer||item.trainer||'À confirmer')}</p>

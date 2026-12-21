@@ -456,3 +456,7 @@ dialog.lc{width:min(820px,95vw);max-width:95vw;max-height:92dvh;padding:0;border
 .lc .lc-days button{min-height:35px}
 .lc-open.btn{font-size:11px;padding:10px 14px}
 }
+
+.lex-agenda .session-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.lex-agenda .session-number{font-weight:600;color:#075e67;font-size:12px;white-space:nowrap}
+@media(max-width:400px){.lex-agenda .session-line .session-state{font-size:10px;padding:3px 6px}.lex-agenda .session-number{font-size:11px}}
