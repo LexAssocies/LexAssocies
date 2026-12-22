@@ -423,20 +423,13 @@ body:has(#registration-notice[open]){overflow:hidden}
 .lex-agenda details p{margin:10px 0;font-size:13px}
 .lex-agenda .btn{width:100%;white-space:normal;height:auto}
 
-.page-banner .wrap:has(.lc-open){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
-.page-banner .wrap:has(.lc-open) .breadcrumb{width:100%;margin-bottom:0}
-.page-banner .wrap:has(.lc-open) h1{margin:0}
-.lc-open.btn{gap:9px;max-width:100%;white-space:normal}
-dialog.lc{width:min(820px,95vw);max-width:95vw;max-height:92dvh;padding:0;border:none;border-radius:18px;color:#08162d;overflow:auto;margin:auto;background:#fff}
-.lc::backdrop{background:#08162db5}
-.lc-head,.lc-nav{display:flex;align-items:center;justify-content:space-between}
-.lc-head{position:sticky;top:0;background:white;border-bottom:1px solid #eee;padding:16px 22px;z-index:2}
-.lc h2{font-size:clamp(16px,4vw,22px);margin:0}
+.lc{max-width:1020px;margin:auto;background:white;border:1px solid #d7e3e6;border-radius:16px;overflow:hidden;box-shadow:0 8px 26px #08162d0a}
+.lc-nav{display:flex;align-items:center;justify-content:space-between;font-size:18px}
 .lc-layout{display:grid;grid-template-columns:1.1fr 1fr;font-size:14px}
 .lc-layout>div,.lc-layout>section{padding:22px;min-width:0}
 .lc-layout>section{background:#f2f8f8;max-height:460px;overflow:auto}
 .lc button:not(.btn){background:#fff;color:#087782;border:none;border-radius:9px;font:inherit;cursor:pointer;padding:0}
-.lc .lc-head button,.lc .lc-nav button{font-size:26px;min-width:38px;height:38px;background:#edf6f6}
+.lc .lc-nav button{font-size:26px;min-width:38px;height:38px;background:#edf6f6}
 .lc-nav strong,.lc h3:first-letter{text-transform:capitalize}
 .lc-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;margin:14px 0}
 .lc-days span{font-size:12px;color:#586779}
@@ -450,7 +443,7 @@ dialog.lc{width:min(820px,95vw);max-width:95vw;max-height:92dvh;padding:0;border
 .lc-layout .btn{margin-top:6px;width:100%}
 @media(max-width:680px){
 .lc-layout{display:block}
-.lc-layout>div,.lc-layout>section,.lc-head{padding:12px 15px}
+.lc-layout>div,.lc-layout>section{padding:12px 15px}
 .lc-layout>section{max-height:none}
 .lc-days{gap:3px;margin:8px 0}
 .lc .lc-days button{min-height:35px}

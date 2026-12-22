@@ -12,7 +12,7 @@
     { "src": "/(favicon(-48)?|apple-touch-icon|icon-(192|512))\\.(png|ico|svg)", "dest": "/dist/$1.$4" },
     { "src": "/site\\.webmanifest", "dest": "/dist/site.webmanifest" },
     { "src": "/(robots[.]txt|sitemap[.]xml)", "dest": "/api/index.py" },
-    { "src": "/(contenu/[^/]+|boutique|blog|etudiants|professionnels|entreprises|evenements|live|veille|formations|certificats|bibliotheque|apropos|contact|formateurs|galerie|faq)?", "dest": "/api/index.py" },
+    { "src": "/(contenu/[^/]+|boutique|blog|etudiants|professionnels|entreprises|evenements|live|veille|formations|certificats|calendrier|bibliotheque|apropos|contact|formateurs|galerie|faq)?", "dest": "/api/index.py" },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/dist/index.html" }
   ]

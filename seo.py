@@ -8,6 +8,7 @@ ROOT=Path(__file__).parent
 PAGES={
  '/':('LEX ASSOCIÉS Abidjan – Institut de formation à la pratique juridique', 'À Abidjan et en ligne, LEX ASSOCIÉS forme étudiants et professionnels à la pratique du droit ivoirien et du droit OHADA. Découvrez nos certificats.'),
  '/formations':('Formations juridiques à Abidjan et en ligne', 'Explorez nos domaines de formation en Côte d’Ivoire, du droit social au recouvrement de créances, en passant par le droit des sociétés OHADA.'),
+ '/calendrier':('Calendrier des formations juridiques','Consultez les séances à Abidjan et en ligne, les horaires et les places disponibles pour chaque certificat LEX ASSOCIÉS.'),
  '/certificats':('Masterclass de la pratique juridique à Abidjan et en ligne', 'Choisissez votre certificat LEX ASSOCIÉS, consultez les objectifs, tarifs et modalités de formation et inscrivez-vous en ligne.'),
  '/boutique':('Boutique juridique : modèles et documents','Explorez les contrats, actes juridiques, documents d’entreprise et guides pratiques proposés par LEX ASSOCIÉS.'),
  '/bibliotheque':('Bibliothèque juridique de Côte d’Ivoire et droit OHADA', 'Recherchez par mot-clé les codes, lois, décrets ivoiriens et actes uniformes OHADA de la bibliothèque de LEX ASSOCIÉS.'),

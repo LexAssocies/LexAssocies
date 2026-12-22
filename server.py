@@ -321,7 +321,7 @@ class App(SimpleHTTPRequestHandler):
    self.send_response(301);self.send_header('Location','/');self.end_headers();return
   if not path.startswith('/api/') and (path=='/' or not Path(path).suffix):
    with db() as c:
-    catalog_page=path.strip('/') in (*seo.KINDS,'certificats') or path.startswith('/contenu/')
+    catalog_page=path.strip('/') in (*seo.KINDS,'certificats','calendrier') or path.startswith('/contenu/')
     if catalog_page:publishing.catalogue(c)
     body,meta=seo.document(c,self.path,self.headers.get('Host',''))
     if catalog_page and cloud_state.enabled() and not re.search(r'(?:^|; *)lex_(cloud|supabase|session)=',self.headers.get('Cookie','')):
