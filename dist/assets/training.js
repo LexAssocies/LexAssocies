@@ -27,9 +27,9 @@ async function trainingBilling(box,d){
  const forms=[...box.querySelectorAll('[data-registration-id]')];
  const cert=panel.querySelector('[data-cert]'),session=panel.querySelector('[data-session-filter]'),payment=panel.querySelector('[data-payment]');
  const download=panel.querySelector('.actions button');
- const titles=new Map(people.map(p=>[p.cid,p.title]));
- for(const item of d.items.filter(x=>x.kind==='certificate'&&x.status==='published'))titles.set(item.id,item.title);
- for(const [id,title] of [...titles].sort((a,b)=>a[1].localeCompare(b[1],'fr')))cert.add(new Option(title,id));
+ const titles=new Map(rankedCertificates(d.items,agenda).map(x=>[x.id,`Certificat ${x.number} · ${x.title}`]));
+ for(const p of people)if(!titles.has(p.cid))titles.set(p.cid,p.title);
+ for(const [id,title] of titles)cert.add(new Option(title,id));
  const sessionKey=p=>JSON.stringify([p.cid,p.session]);
  function sessions(){
   const choices=new Map();
@@ -136,12 +136,12 @@ async function trainingBilling(box,d){
 }
 async function trainingSessions(box,d){
  const {people,plans,agenda}=await trainingCall('list');
- const certs=d.items.filter(c=>c.kind==='certificate'&&c.status==='published').flatMap(c=>{
+ const certs=rankedCertificates(d.items,agenda).flatMap(c=>{
   const rows=(agenda[c.id]||[]).map(x=>({...c,session:x.session,agenda:x}));
   if(!rows.length||people.some(p=>p.cid===c.id&&p.session===c.session&&!rows.some(r=>r.session===p.session)))rows.push(c);
   return [...rows,{...c,fresh:true,session:''}];
  });
- box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">${esc(c.title)} · ${esc(c.fresh?'+ Nouvelle session':(c.agenda?.archived?'[Archivée] ':'')+(c.agenda?.dates||c.session||'À confirmer'))}</option>`).join('')}</select></label><section class="admin-order"></section>`;
+ box.innerHTML=`<h2>Sessions de formation</h2><label>Certificat et session<select>${certs.map((c,i)=>`<option value="${i}">Certificat ${c.number} · ${esc(c.title)} · ${esc(c.fresh?'+ Nouvelle session':(c.agenda?.archived?'[Archivée] ':'')+(c.agenda?.dates||c.session||'À confirmer'))}</option>`).join('')}</select></label><section class="admin-order"></section>`;
  const select=box.querySelector('select'),area=box.querySelector('section');
  select.onchange=()=>{
   const cert=certs[select.value];if(!cert)return;

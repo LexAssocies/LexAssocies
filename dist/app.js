@@ -119,16 +119,17 @@ function certificateThumb(item){
  const url=safeUrl(item.image);
  return /^[/]assets[/]certificats[/](actes-affaires|actes-procedure|constitution-entreprises|contentieux-social|gestion-personnel|injonction-payer|saisie-conservatoire)[.]webp$/.test(url)?url.replace('/certificats/','/certificats/thumbs/'):url;
 }
-function upcomingCertificates(homeOnly=false){
- const ranked=certificatePrograms.map(item=>{
-  const first=openSessions(item.id)[0]?.slots[0];
+function rankedCertificates(items,agenda=state.agenda){
+ const ranked=items.filter(x=>x.kind==='certificate'&&x.status==='published').map(item=>{
+  const first=openSessions(item.id,agenda)[0]?.slots[0];
   return {...item,upcoming:first?first.day+'T'+first.start+'Z':''};
- }).sort((a,b)=>(a.upcoming||'z').localeCompare(b.upcoming||'z'));
- ranked.slice(0,2).forEach(item=>item.imminent=!!item.upcoming);
- if(!homeOnly)return ranked;
- const priority=ranked.filter(x=>x.imminent||x.featured&&x.upcoming);
- const chosen=[...new Set([...priority,...ranked])].slice(0,6);
- return ranked.filter(x=>chosen.includes(x));
+ }).sort((a,b)=>(a.upcoming||'z').localeCompare(b.upcoming||'z')||
+  Number(!!b.featured)-Number(!!a.featured)||(+a.number||999)-(+b.number||999)||a.id.localeCompare(b.id));
+ return ranked.map((item,i)=>({...item,number:String(i+1).padStart(2,'0'),imminent:i<2&&!!item.upcoming}));
+}
+function upcomingCertificates(homeOnly=false){
+ const ranked=rankedCertificates(state.items);
+ return homeOnly?ranked.slice(0,6):ranked;
 }
 function certificateDate(item){
  if(!item.upcoming)return '';
@@ -144,7 +145,7 @@ function certificateBelongsToDomain(item,domain){
  if(item.category===(field?.title||domain))return true;
  if(Object.hasOwn(groups,domain))return groups[domain].includes(item.id);
  return domain==='social'?item.category==='Droit social'||['gestion-personnel','contentieux-social'].includes(item.id):domain==='procedures'?['actes-procedure','injonction-payer','saisie-conservatoire'].includes(item.id)||['Procédures juridiques','Recouvrement de créances'].includes(item.category):domain==='affaires'?['actes-affaires','constitution-entreprises'].includes(item.id)||['Droit des affaires','Droit des sociétés'].includes(item.category):false;}
-function certificatesPage(params){const slug=params.get('certificat');if(slug){const item=certificatePrograms.find(x=>x.id===slug);if(item){certificateDetail(item);return;}main.innerHTML=banner('Certificat introuvable')+`<section class="wrap section">${button('Voir les certificats','#/certificats')}</section>`;return;}const domain=params.get('domaine')||'';const list=upcomingCertificates().filter(x=>certificateBelongsToDomain(x,domain));main.innerHTML=banner('Nos certificats')+`<section class="section wrap"><div class="certificate-promise"><p>Depuis 2021, LEX ASSOCIÉS accompagne étudiants et professionnels dans le passage de la connaissance du droit à sa pratique.</p><div class="certificate-promise-tags"><span>100 % pratique</span><span>Présentiel et en ligne</span><span>Formateurs praticiens</span></div></div>${domain?`<p><a class="text-link" href="#/certificats">Voir tous nos certificats</a></p>`:''}<div class="grid certificate-grid certificates-list">${list.map(certificateCard).join('')}</div></section>`;
+function certificatesPage(params){const slug=params.get('certificat');if(slug){const item=upcomingCertificates().find(x=>x.id===slug);if(item){certificateDetail(item);return;}main.innerHTML=banner('Certificat introuvable')+`<section class="wrap section">${button('Voir les certificats','#/certificats')}</section>`;return;}const domain=params.get('domaine')||'';const list=upcomingCertificates().filter(x=>certificateBelongsToDomain(x,domain));main.innerHTML=banner('Nos certificats')+`<section class="section wrap"><div class="certificate-promise"><p>Depuis 2021, LEX ASSOCIÉS accompagne étudiants et professionnels dans le passage de la connaissance du droit à sa pratique.</p><div class="certificate-promise-tags"><span>100 % pratique</span><span>Présentiel et en ligne</span><span>Formateurs praticiens</span></div></div>${domain?`<p><a class="text-link" href="#/certificats">Voir tous nos certificats</a></p>`:''}<div class="grid certificate-grid certificates-list">${list.map(certificateCard).join('')}</div></section>`;
  const h=main.querySelector('.page-banner h1');
  h.insertAdjacentHTML('afterend',`<button class="btn lc-open" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18M7 15h3m3 0h3"/></svg>Calendrier des formations</button>`);
  h.nextElementSibling.onclick=openTrainingCalendar;
@@ -203,9 +204,9 @@ function openTrainingCalendar(){
  draw();
  dialog.showModal();
 }
-function openSessions(id){
+function openSessions(id,agenda=state.agenda){
  const today=new Date().toISOString().slice(0,10);
- return (state.agenda?.[id]||[]).filter(x=>x.deadline>=today&&x.available!==0&&x.slots[0].day>=today);
+ return (agenda?.[id]||[]).filter(x=>!x.archived&&x.deadline>=today&&x.available!==0&&x.slots[0].day>=today);
 }
 function agendaDetails(item){
  if(!state.agenda?.[item.id])return '<dt>Prochaine session</dt><dd>'+esc(item.session||'À confirmer')+'</dd>';
