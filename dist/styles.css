@@ -473,3 +473,7 @@ body:has(#registration-notice[open]){overflow:hidden}
  .cert-date time{font-size:11px}
  .certificate-card .card-end{align-items:center}
 }
+
+.nav .nav-calendar{background:var(--brand-green);border-color:var(--brand-green)}
+.nav .nav-calendar:hover,.nav .nav-calendar:focus-visible{background:#087782;border-color:#087782}
+.nav>a.nav-calendar.active{box-shadow:inset 0 -4px 0 #08162d}
