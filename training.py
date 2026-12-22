@@ -340,6 +340,34 @@ def handle(c,d,actor,fee,send):
     if action=='list':
         return dict(agenda=agenda_for(records),people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[{k:v for k,v in x.items() if k!='trainer'} for x in records.values() if x.get('slots')],
                     history=[x for x in records.values() if x.get('type')=='mail'])
+    if action=='remove_tests':
+        ids=d.get('ids')
+        if not isinstance(ids,list) or not 1<=len(ids)<=20 or any(i not in people for i in ids):
+            raise ValueError('Actualisez les inscriptions.')
+        ids=set(ids)
+        if any(not re.search(r'\btest\b',people[i]['name'],re.I) for i in ids):
+            raise ValueError('Opération réservée aux inscriptions de test.')
+        messages=[m for m in publishing.inbox(c)['registrations'] if m['id'] in ids]
+        if len(messages)!=len(ids):raise ValueError('Sélection modifiée.')
+        linked={k:v for k,v in records.items() if v.get('rid') in ids or (v.get('number') and v.get('id') in ids)}
+        backup=str(uuid.uuid4())
+        data=dict(actor=actor,removed=now().isoformat(),messages=messages,records=linked)
+        if cloud_state.enabled():
+            root='/rest/v1/contents?kind=eq.training_private'
+            remote.request('/rest/v1/contents','POST',dict(id=backup,kind='training_private',status='archived',title='Tests retirés',payload=data))
+            if remote.request(root+'&select=payload&id=eq.'+backup)!=[dict(payload=data)]:
+                raise ValueError('Sauvegarde non vérifiée.')
+            if linked:remote.request(root+'&status=eq.draft&id=in.('+','.join(linked)+')','DELETE')
+            remote.request('/rest/v1/messages?subject=like.INSCRIPTION_FORMATION%25&id=in.('+','.join(str(uuid.UUID(i)) for i in ids)+')','DELETE')
+        else:
+            c.execute('CREATE TABLE IF NOT EXISTS training_trash(id TEXT PRIMARY KEY,data TEXT)')
+            c.execute('INSERT INTO training_trash VALUES(?,?)',(backup,json.dumps(data)))
+            c.executemany('DELETE FROM training_private WHERE id=?',[(k,) for k in linked])
+            c.executemany('DELETE FROM messages WHERE id=?',[(i,) for i in ids])
+            c.commit()
+        if ids.intersection(m['id'] for m in publishing.inbox(c)['registrations']) or set(linked).intersection(read(c)):
+            raise ValueError('Suppression incomplète. Actualisez la page.')
+        return dict(removed=len(ids))
     if action=='export':
         ids=d.get('ids',list(people))
         if not isinstance(ids,list) or any(not isinstance(i,str) or i not in people for i in ids):

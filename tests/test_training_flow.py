@@ -104,4 +104,7 @@ with server.db() as c:
     one=load_workbook(io.BytesIO(base64.b64decode(call('export',ids=[rid])['file']))).active
     assert one.max_row==2 and one['K2'].value=='Payé'
     rejected('export',ids=['unknown'])
+    before=len(call('list')['people'])
+    assert call('remove_tests',ids=[rid])['removed']==1
+    assert len(call('list')['people'])==before-1 and not t.ledger(t.read(c),rid)
     print('OK')
