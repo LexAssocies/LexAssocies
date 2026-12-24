@@ -36,10 +36,10 @@ function contactInfo(){
  (s.address?`<p><strong>Adresse</strong><br>${esc(s.address)}</p>`:'')+
  ['facebook','linkedin','instagram'].filter(k=>/^https:\/\//.test(s[k])).map(k=>`<a href="${esc(s[k])}" target="_blank" rel="noopener">${k}</a> `).join('');
 }
-async function getMedia(item,progress){
+async function getMedia(item,progress,signal){
  const chunks=[];
  for(let i=0;i<item.media.parts.length;i++){
-  const r=await fetch('/api/media/'+enc(item.id)+'/'+i);
+  const r=await fetch('/api/media/'+enc(item.id)+'/'+i,{signal});
   if(!r.ok)throw Error('Fichier indisponible.');
   chunks.push(await r.blob());progress(Math.round(100*chunks.length/item.media.parts.length));
  }
@@ -59,23 +59,81 @@ async function openBook(id){
  }catch(e){el.textContent=e.message}
 }
 function galleryMedia(i){
- if(i.youtube)return `<iframe title="${esc(i.title)}" style="width:100%;aspect-ratio:16/9;border:0" loading="lazy" allowfullscreen src="https://www.youtube-nocookie.com/embed/${enc(i.youtube)}"></iframe>`;
- if(i.media){
-  const poster=safeUrl(i.poster)||(i.media.hash?.startsWith('d56c20eac682')?'/assets/gallery-d56c20eac682.webp':'');
-  return `<button type="button" class="gallery-play" aria-label="Lire la vidéo · ${esc(i.title)}" data-play-media="${esc(i.id)}">${poster?`<img src="${poster}" alt="" loading="lazy">`:''}<span aria-hidden="true">▶</span></button>`;
- }
- return `<img src="${safeUrl(i.image)}" alt="${esc(i.title)}" loading="lazy">`;
+ const video=i.media||i.youtube;
+ const src=i.youtube?`https://i.ytimg.com/vi/${enc(i.youtube)}/hqdefault.jpg`:
+  safeUrl(i.media?i.poster:i.image)||(i.media?.hash?.startsWith('d56c20eac682')?'/assets/gallery-d56c20eac682.webp':'');
+ return `<button type="button" class="gallery-tile" data-gallery-id="${esc(i.id)}" aria-haspopup="dialog" aria-label="${video?'Lire la vidéo':'Agrandir la photo'} · ${esc(i.title)}">
+ ${src?`<img class="gallery-blur" loading="lazy" src="${src}" alt=""><img class="gallery-front" loading="lazy" src="${src}" alt="">`:''}
+ ${video?'<span aria-hidden="true">▶</span>':''}</button>`;
 }
+function openGalleryViewer(trigger){
+ const tiles=[...trigger.closest('.gallery-grid').querySelectorAll('[data-gallery-id]')];
+ let index=tiles.indexOf(trigger),request,url;
+ const viewer=document.createElement('dialog');
+ viewer.className='gallery-viewer';
+ viewer.setAttribute('aria-label','Galerie des formations');
+ viewer.innerHTML=`<div class="gv-bar"><strong aria-live="polite"></strong><button aria-label="Fermer">×</button></div>
+ <div class="gv-stage"></div><div class="gv-nav" ${tiles.length<2?'hidden':''}><button aria-label="Précédent">‹</button><button aria-label="Suivant">›</button></div>`;
+ const stage=viewer.querySelector('.gv-stage');
+ function clear(){
+  request?.abort();
+  stage.querySelector('video')?.pause();
+  stage.replaceChildren();
+  if(url){URL.revokeObjectURL(url);url=null}
+ }
+ async function show(step){
+  clear();
+  index=(index+step+tiles.length)%tiles.length;
+  viewer.querySelector('strong').textContent=`${index+1} / ${tiles.length}`;
+  const tile=tiles[index],item=state.items.find(x=>x.kind==='gallery'&&x.id===tile.dataset.galleryId);
+  if(!item){stage.textContent='Média indisponible.';return}
+  if(item.youtube){
+   stage.innerHTML=`<iframe title="${esc(item.title)}" allowfullscreen allow="autoplay" src="https://www.youtube-nocookie.com/embed/${enc(item.youtube)}?autoplay=1"></iframe>`;
+   return;
+  }
+  const preview=tile.querySelector('.gallery-front')?.src;
+  if(preview){const img=new Image();img.src=preview;img.alt=item.title;stage.append(img)}
+  if(!item.media)return;
+  const progress=document.createElement('span');
+  progress.setAttribute('role','status');progress.textContent='Chargement…';stage.append(progress);
+  request=new AbortController();
+  const {signal}=request;
+  try{
+   const src=await getMedia(item,n=>progress.textContent=n+' %',signal);
+   if(signal.aborted){URL.revokeObjectURL(src);return}
+   url=src;
+   const v=document.createElement('video');
+   v.controls=true;v.playsInline=true;v.src=src;v.setAttribute('aria-label',item.title);
+   if(preview)v.poster=preview;
+   stage.replaceChildren(v);
+   v.play().catch(()=>{});
+  }catch(err){if(!signal.aborted)progress.textContent='Vidéo indisponible. Réessayez plus tard.'}
+ }
+ const close=()=>viewer.close();
+ viewer.querySelector('.gv-bar button').onclick=close;
+ viewer.querySelectorAll('.gv-nav button').forEach((btn,n)=>btn.onclick=()=>show(n?1:-1));
+ viewer.onclick=e=>{if(e.target===viewer||e.target===stage)close()};
+ viewer.onkeydown=e=>{
+  if(e.target.tagName==='VIDEO'||tiles.length<2)return;
+  if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();show(e.key==='ArrowRight'?1:-1)}
+ };
+ window.addEventListener('hashchange',close);
+ viewer.onclose=()=>{clear();window.removeEventListener('hashchange',close);viewer.remove()};
+ document.body.append(viewer);viewer.showModal();show(0);
+}
+document.addEventListener('click',e=>{
+ const tile=e.target.closest('[data-gallery-id]');
+ if(tile)openGalleryViewer(tile);
+});
 document.addEventListener('click',async e=>{
- const b=e.target.closest('[data-play-media],[data-pdf-save]');if(!b)return;
+ const b=e.target.closest('[data-pdf-save]');if(!b)return;
  e.preventDefault();const indicator=b.querySelector('span')||b,original=indicator.textContent;
  if(b.dataset.loading)return;
  b.dataset.loading='1';
  try{
- const i=state.items.find(x=>x.id===(b.dataset.playMedia||b.dataset.pdfSave));
+ const i=state.items.find(x=>x.id===b.dataset.pdfSave);
  const src=await getMedia(i,n=>indicator.textContent=n+' %');
- if(b.dataset.pdfSave){const a=document.createElement('a');a.href=src;a.download=i.title+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(src),60000)}
- else{mediaURLs.add(src);const v=document.createElement('video');v.controls=true;v.playsInline=true;v.autoplay=true;v.poster=b.querySelector('img')?.src||'';v.setAttribute('aria-label',i.title);v.style.width='100%';v.src=src;b.replaceWith(v)}
+ const a=document.createElement('a');a.href=src;a.download=i.title+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(src),60000);
  }catch(err){toast(err.message)}finally{indicator.textContent=original;delete b.dataset.loading}
 },true);
 async function galleryPoster(file){
