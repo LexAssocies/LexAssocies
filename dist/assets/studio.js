@@ -291,16 +291,21 @@ function studioList(box,d,kind){
  const targets=i.gallery_targets||['accueil','galerie'];
  const checked=x=>x?'checked':'';
  const extra=book?`${studioInput('Année de publication','year',i.year,'text','maxlength="20"')}${studioFile('PDF · 64 Mo maximum','file','application/pdf')}<small>${i.pdf||i.media?'Le fichier actuel est conservé si vous ne le remplacez pas.':'La première page servira de couverture.'}</small>`:product?`${studioInput('Prix en FCFA','price',i.price,'number','min="0" required')}<label><input name="available" type="checkbox" ${checked(i.purchasable??true)}> Disponible à la commande</label>`:
- `${studioInput('Date de la session','session_date',i.session_date,'date')}${studioFile('Vidéo MP4 · 64 Mo maximum','video','video/mp4')}${studioInput('Ou lien YouTube','youtube',i.youtube?'https://youtu.be/'+i.youtube:'','url')}
- <label><input type="checkbox" name="accueil" ${checked(targets.includes('accueil'))}> Accueil</label><label><input type="checkbox" name="galerie" ${checked(targets.includes('galerie'))}> Galerie</label>`;
- studioForm(box,i.id?'Modifier · '+name:add,`
+ `${studioFile(i.id?'Remplacer la photo ou vidéo':'Photo ou vidéo','asset','image/png,image/jpeg,image/webp,video/mp4')}
+ <small>JPG, PNG, WebP ou vidéo MP4 (64 Mo maximum).</small>
+ <div class="gallery-upload-preview" hidden></div>
+ <details ${i.youtube?'open':''}><summary>Ou utiliser un lien YouTube</summary>
+ ${studioInput('Lien YouTube','youtube',i.youtube?'https://youtu.be/'+i.youtube:'','url')}</details>
+ <fieldset class="gallery-targets"><legend>Afficher sur</legend>
+ <label><input type="checkbox" name="accueil" ${checked(targets.includes('accueil'))}> Accueil</label><label><input type="checkbox" name="galerie" ${checked(targets.includes('galerie'))}> Galerie</label></fieldset>`;
+ studioForm(box,i.id?'Modifier · '+name:add,gallery?extra:`
  ${studioInput('Titre','title',i.title,'text','maxlength="250" required')}
  <label>Catégorie<select name="category" required>${cats.map(c=>`<option ${i.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
  ${extra}${i.image?`<img class="studio-thumb" src="${safeUrl(i.image)}" alt="Visuel actuel">`:''}
- ${studioFile(gallery?'Photo de session':'Couverture personnalisée','picture')}
+ ${studioFile('Couverture personnalisée','picture')}
  ${studioArea('Description','description',i.description)}
  <label>Publication<select name="status"><option value="draft">Brouillon</option><option value="published" ${i.status==='published'?'selected':''}>Publié</option></select></label>`,async(v,report)=>{
- const item={...i,kind,title:v.title,category:v.category,description:v.description,status:v.status};
+ const item=gallery?{...i,kind,status:'published',category:i.category||'Sessions de formation'}:{...i,kind,title:v.title,category:v.category,description:v.description,status:v.status};
  if(book){
  item.year=v.year;item.price=i.price??0;
  if(v.file.size){
@@ -313,7 +318,13 @@ function studioList(box,d,kind){
  }
  if(product){item.price=Number(v.price);item.purchasable=!!v.available}
  if(gallery){
- item.session_date=v.session_date;item.gallery_targets=['accueil','galerie'].filter(k=>v[k]);
+ if(!v.asset.size&&!v.youtube&&!i.media&&!i.image)throw Error('Choisissez une photo ou une vidéo.');
+ if(v.asset.size&&!['image/png','image/jpeg','image/webp','video/mp4'].includes(v.asset.type))throw Error('Format non pris en charge.');
+ const video=v.asset.type==='video/mp4';
+ v.video=video?v.asset:{size:0};
+ v.picture=video?{size:0}:v.asset;
+ if(v.asset.size||!i.title)item.title=(video||v.youtube?'Vidéo':'Photo')+' de formation · '+new Date().toLocaleString('fr-FR');
+ item.gallery_targets=['accueil','galerie'].filter(k=>v[k]);
  if(!item.gallery_targets.length)throw Error('Choisissez au moins un emplacement.');
  if(v.video.size&&v.picture.size)throw Error('Choisissez une photo ou une vidéo.');
  if(v.video.size||v.picture.size){delete item.poster;delete item.youtube;delete item.media;delete item.image}
@@ -330,6 +341,30 @@ function studioList(box,d,kind){
  }
  if(v.picture.size)item.image=await uploadAsset(v.picture,report);
  await api('admin/item',{item});
+ },f=>{
+  if(!gallery)return;
+  f.querySelector('[type=submit]').textContent='Publier';
+  const preview=f.querySelector('.gallery-upload-preview'),input=f.elements.asset;
+  const current=i.image||i.poster||(i.media?.hash?.startsWith('d56c20eac682')?'/assets/gallery-d56c20eac682.webp':'');
+  let url;
+  const release=()=>{if(url)URL.revokeObjectURL(url);url=null};
+  const observer=new MutationObserver(()=>{if(!f.isConnected){release();observer.disconnect()}});
+  observer.observe(main,{childList:true,subtree:true});
+  input.onchange=()=>{
+   release();
+   const file=input.files[0];
+   preview.hidden=!file&&!current;
+   if(preview.hidden)return;
+   if(file)f.elements.youtube.value='';
+   const video=file?.type==='video/mp4',el=document.createElement(video?'video':'img');
+   if(video){el.controls=true;el.playsInline=true}else el.alt='Aperçu';
+   el.style.cssText='max-height:340px;max-width:100%;object-fit:contain';
+   if(file)el.src=url=URL.createObjectURL(file);
+   else el.src=safeUrl(current);
+   preview.replaceChildren(el);
+  };
+  input.onchange();
+  f.elements.youtube.oninput=()=>{release();input.value='';preview.replaceChildren();preview.hidden=true};
  });
  box.scrollIntoView({block:'start'});
  }
