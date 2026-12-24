@@ -67,7 +67,7 @@ function galleryMedia(i){
  ${video?'<span aria-hidden="true">▶</span>':''}</button>`;
 }
 function openGalleryViewer(trigger){
- const tiles=[...trigger.closest('.gallery-grid').querySelectorAll('[data-gallery-id]')];
+ const tiles=[...trigger.closest('.gallery-grid').querySelectorAll('[data-gallery-id]')].filter(tile=>tile.getClientRects().length);
  let index=tiles.indexOf(trigger),request,url;
  const viewer=document.createElement('dialog');
  viewer.className='gallery-viewer';
