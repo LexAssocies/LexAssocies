@@ -300,6 +300,18 @@
     "rank": 24
   },
   {
+    "title": "Code CIMA des assurances – Édition 2019",
+    "year": 2019,
+    "pages": 608,
+    "image": "/assets/cima/code-2019.webp",
+    "pdf": "/assets/cima/code-2019.pdf",
+    "id": "book-cima-code-2019",
+    "category": "CIMA",
+    "kind": "resource",
+    "price": 0,
+    "rank": 25
+  },
+  {
     "title": "Règlement CIMA n° 0002/2026 – Modification de certaines dispositions du Code des assurances",
     "year": 2026,
     "pages": 2,
@@ -309,7 +321,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 25
+    "rank": 26
   },
   {
     "title": "Règlement CIMA n° 0003/2025 – Lutte contre le blanchiment des capitaux et le financement du terrorisme et de la prolifération des armes de destruction massive – Modification du règlement n° 0001/2021",
@@ -321,7 +333,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 26
+    "rank": 27
   },
   {
     "title": "Règlement CIMA n° 0002/2025 – Modification des régimes du contrat d’assurance",
@@ -333,7 +345,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 27
+    "rank": 28
   },
   {
     "title": "Règlement CIMA n° 06/2024 – Code des assurances – Règles comptables et états modèles",
@@ -345,7 +357,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 28
+    "rank": 29
   },
   {
     "title": "Règlement CIMA n° 010/2024 – Sécurité et gouvernance des technologies de l’information et de la communication et plan de continuité d’activités des entreprises d’assurances et de réassurance",
@@ -357,7 +369,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 29
+    "rank": 30
   },
   {
     "title": "Règlement CIMA n° 009/2024 – Modification de l’article 331-15 du Code des assurances",
@@ -369,7 +381,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 30
+    "rank": 31
   },
   {
     "title": "Règlement CIMA n° 008/2024 – Modification du livre VIII du Code des assurances des États membres de la CIMA",
@@ -381,7 +393,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 31
+    "rank": 32
   },
   {
     "title": "Règlement CIMA n° 006/2024 – Modification de certaines dispositions du Code des assurances",
@@ -393,7 +405,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 32
+    "rank": 33
   },
   {
     "title": "Règlement CIMA n° 004/2024 – Code des assurances – Capital social",
@@ -405,7 +417,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 33
+    "rank": 34
   },
   {
     "title": "Règlement CIMA n° 003/2024 – Participation des assurés aux bénéfices techniques et financiers",
@@ -417,7 +429,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 34
+    "rank": 35
   },
   {
     "title": "Règlement CIMA n° 002/2024 – Modification de l’article 334-4 du Code des assurances",
@@ -429,7 +441,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 35
+    "rank": 36
   },
   {
     "title": "Règlement CIMA n° 001/2024 – Distribution et gestion du contrat d’assurance par voie numérique ou électronique",
@@ -441,7 +453,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 36
+    "rank": 37
   },
   {
     "title": "Règlement CIMA n° 001/2022 – Indemnisation des victimes d’accidents de la circulation – Évaluation et paiement des frais futurs",
@@ -453,7 +465,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 37
+    "rank": 38
   },
   {
     "title": "Règlement CIMA n° 004/2021 – Régimes du contrat d’assurance et d’indemnisation des victimes",
@@ -465,7 +477,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 38
+    "rank": 39
   },
   {
     "title": "Règlement CIMA n° 002/2021 – Modification du régime du contrat d’assurance",
@@ -477,7 +489,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 39
+    "rank": 40
   },
   {
     "title": "Règlement CIMA n° 001/2021 – Lutte contre le blanchiment de capitaux et le financement du terrorisme et de la prolifération des armes de destruction massive – Procédures applicables aux organismes d’assurances",
@@ -489,7 +501,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 40
+    "rank": 41
   },
   {
     "title": "Règlement CIMA n° 001/2020 – Répartition des contributions aux budgets de la CIMA et de l’IIA",
@@ -501,7 +513,7 @@
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
-    "rank": 41
+    "rank": 42
   },
   {
     "title": "Règlement CIMA n° 003/2019 – Réglementation des opérations d’assurance Takaful dans les États membres de la CIMA",
@@ -510,18 +522,6 @@
     "image": "/assets/cima/2019-003.webp",
     "pdf": "/assets/cima/2019-003.pdf",
     "id": "book-cima-2019-003",
-    "category": "CIMA",
-    "kind": "resource",
-    "price": 0,
-    "rank": 42
-  },
-  {
-    "title": "Code CIMA des assurances – Édition 2019",
-    "year": 2019,
-    "pages": 608,
-    "image": "/assets/cima/code-2019.webp",
-    "pdf": "/assets/cima/code-2019.pdf",
-    "id": "book-cima-code-2019",
     "category": "CIMA",
     "kind": "resource",
     "price": 0,
