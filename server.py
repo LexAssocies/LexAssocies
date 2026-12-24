@@ -80,7 +80,7 @@ def pdf_preview(raw):
 def pack(row,full=False):
  p=json.loads(row['payload']);p.update(id=row['id'],kind=row['kind'],title=row['title'],category=row['category'],status=row['status'],updated=row['updated'])
  if row['kind']=='resource':
-  if not re.fullmatch(r'/assets/(?:(?:ivoire|ohada)/[0-9]+|cima/[a-z0-9-]+)[.]pdf',str(p.get('pdf'))):p.pop('pdf',None)
+  if not re.fullmatch(r'/assets/(?:(?:ivoire|ohada)/[0-9]+|(?:cima|uemoa)/[a-z0-9-]+)[.]pdf',str(p.get('pdf'))):p.pop('pdf',None)
   if not full and p.get('price')==0 and not p.get('media'):
    f=next((a for a in p.get('_attachments',[]) if a.get('preview')),None)
    if f:p.update(pdf='/api/file/'+f['id'],image=p.get('image') or f['preview'],pages=f.get('pages'))
