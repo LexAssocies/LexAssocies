@@ -236,13 +236,32 @@ function home(params,root=main){const homeCertificatePrograms=upcomingCertificat
 
 <section class="section audiences"><div class="wrap two-col"><div><div class="eyebrow">À QUI NOUS NOUS ADRESSONS</div><h2>Des formations conçues pour votre insertion et votre performance</h2><p>Apprendre, se former et accéder aux outils qui accompagnent votre parcours.</p>${button('Contacter l’équipe','#/contact','outline')}</div><div class="audience-rows">${[['Étudiants','Formations pratiques en vue de l’obtention du premier stage','etudiants'],['Professionnels','Des techniques juridiques pratiques en vue de l’amélioration des performances','professionnels'],['Entreprises/cabinets','Formation des équipes, conformité et prévention des risques.','entreprises']].map(([t,p,r])=>`<a class="audience-row" href="#/${r}"><span class="icon">${icon('users')}</span><div><h3>${t}</h3><p>${p}</p></div></a>`).join('')}</div></div></section>
 <section class="section pale home-gallery"><div class="wrap">${title('','Galerie','Quelques images de nos sessions de formation.')}${galleryCards('accueil')}<div class="center">${button('Voir toute la galerie','#/galerie','outline')}</div></div></section><section class="cta"><div class="wrap"><div><h2>Un projet de formation ou un besoin juridique ?</h2><p>Notre équipe est à votre écoute pour vous accompagner.</p></div>${button('Choisir une formation','#/formations')}</div></section>`;pageCopy('accueil',root);if(root===main){applySlides();mountHeroCarousel();showRegistrationNotice();}}
+document.addEventListener('click',event=>{
+ const trigger=event.target.closest('.book-preview');
+ if(!trigger)return;
+ const sheet=document.createElement('dialog');
+ sheet.className='book-sheet';
+ const page=trigger.querySelector('img').cloneNode();
+ page.loading='eager';
+ page.alt='Première page – '+trigger.closest('article').querySelector('h3').textContent;
+ sheet.setAttribute('aria-label',page.alt);
+ const close=document.createElement('button');
+ close.textContent='Fermer ×';
+ close.onclick=()=>sheet.close();
+ sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
+ sheet.onclose=()=>sheet.remove();
+ sheet.append(close,page);
+ document.body.append(sheet);
+ sheet.showModal();
+});
 function libraryBook(book){
  if(!book.media&&!/^\/(assets\/(?:(?:ohada|ivoire)\/\d+|(?:cima|uemoa)\/[a-z0-9-]+)\.pdf|api\/file\/[a-f0-9]{40})$/.test(book.pdf))return card(book);
  const url=book.media?'/bibliotheque?ouvrage='+enc(book.id):book.pdf;
  const meta=[book.year,book.pages&&book.pages+' pages','PDF'].filter(Boolean).join(' · ');
  return `<article class="law-book">
- <a href="${esc(url)}" target="_blank" rel="noopener" aria-label="Consulter ${esc(book.title)}">
- <img loading="lazy" src="${safeUrl(book.image)}" alt=""></a>
+ <button type="button" class="book-preview" aria-haspopup="dialog" aria-label="Agrandir la première page de ${esc(book.title)}">
+ <img loading="lazy" src="${safeUrl(book.image)}" alt="">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></button>
  <div><small>${esc(meta)}</small><h3>${esc(book.title)}</h3>
  <div class="book-actions"><a href="${esc(url)}" target="_blank" rel="noopener">Consulter</a>
  <a href="${esc(url)}" ${book.media?'data-pdf-save="'+esc(book.id)+'"':'download="'+esc(book.title.slice(0,110))+'-'+esc(book.year||'PDF')+'.pdf"'}>Télécharger</a></div></div></article>`;

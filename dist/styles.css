@@ -258,8 +258,14 @@ dialog.gallery-viewer{width:100%;max-width:none;height:100dvh;max-height:none;ma
 
 .law-shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:24px}
 .law-book{display:flex;flex-direction:column;border:1px solid #e3e7e9;border-radius:9px;overflow:hidden;background:white;max-width:460px}
-.law-book>a{background:#f4f2ef;padding:20px;display:grid;place-items:center}
-.law-book img{width:100%;max-width:190px;aspect-ratio:1/1.42;object-fit:contain;background:white;box-shadow:0 5px 14px #10293824}
+.law-book>.book-preview{position:relative;width:100%;background:#f4f2ef;padding:12px;display:grid;place-items:center;cursor:zoom-in;border:0}
+.book-preview svg{position:absolute;bottom:6px;right:6px;width:30px;height:30px;border-radius:50%;padding:6px;color:white;background:#066b76;box-shadow:0 2px 6px #10293833}
+dialog.book-sheet{width:fit-content;margin:auto;box-shadow:none;border:0;background:transparent;padding:0;max-width:none;max-height:none;overflow:visible}
+.book-sheet::backdrop{background:#071527e8}
+.book-sheet img{display:block;width:auto;height:auto;max-width:96vw;max-height:calc(96vh - 54px);max-height:calc(96dvh - 54px);object-fit:contain}
+.book-sheet button{display:block;margin:0 0 8px auto;padding:8px 14px;border:0;border-radius:6px;background:white;color:#102938;cursor:pointer}
+body:has(.book-sheet[open]){overflow:hidden}
+.law-book img{display:block;width:100%;max-width:330px;height:auto;aspect-ratio:1/1.42;object-fit:contain;background:white;box-shadow:0 5px 14px #10293824}
 .law-book>div{display:flex;flex-direction:column;flex:1;padding:18px}
 .law-book small{color:#086b74;font-weight:600}
 .law-book h3{font-size:15px;line-height:1.5;margin:9px 0 18px}
