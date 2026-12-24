@@ -514,5 +514,17 @@
     "kind": "resource",
     "price": 0,
     "rank": 42
+  },
+  {
+    "title": "Code CIMA des assurances – Édition 2019",
+    "year": 2019,
+    "pages": 608,
+    "image": "/assets/cima/code-2019.webp",
+    "pdf": "/assets/cima/code-2019.pdf",
+    "id": "book-cima-code-2019",
+    "category": "CIMA",
+    "kind": "resource",
+    "price": 0,
+    "rank": 43
   }
 ]
