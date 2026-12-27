@@ -19,9 +19,9 @@ async function trainingBilling(box,d){
  <label>Paiement<select data-payment><option value="">Tous les paiements</option><option value="full">Payé</option><option value="part">Paiement partiel</option><option value="none">Sans versement</option></select></label>
  <button type="button" class="btn small outline" data-clear>Réinitialiser</button></div>
  <p data-count role="status"></p><div data-totals></div>
- <div class="actions"><button class="btn outline small">Exporter les inscriptions Excel</button><button type="button" class="btn outline small" data-remove-tests disabled>Supprimer les tests sélectionnés</button></div>
+ <div class="actions"><button class="btn outline small">Exporter les inscriptions Excel</button><button type="button" class="btn outline small" data-remove-registrations disabled>Supprimer la sélection</button></div>
  <p>Le suivi de la demande est indépendant du paiement. Vérifiez l’encaissement avant de valider.</p>
- <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td>${/\btest\b/i.test(p.name)?`<input type="checkbox" style="width:auto" aria-label="Sélectionner ${esc(p.name)}" data-test-id="${esc(p.id)}"> `:''}${esc(p.name)}</td><td>${esc(p.title)} · ${esc(p.dates||p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
+ <div style="overflow:auto"><table style="width:100%;text-align:left" cellpadding="8"><thead><tr><th>Candidat</th><th>Certificat</th><th>Tarif</th><th>Versé</th><th>Reliquat</th><th>Paiement</th></tr></thead><tbody>${people.map((p,i)=>`<tr><td><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" aria-label="Sélectionner ${esc(p.name)}" data-select-registration="${esc(p.id)}">${esc(p.name)}</label></td><td>${esc(p.title)} · ${esc(p.dates||p.session)}</td><td>${trainingMoney(p.amount)}</td><td>${trainingMoney(paid(p))}</td><td>${trainingMoney(due(p))}</td><td><button class="btn small ${p.number?'outline':''}" data-row="${i}">${full(p)?'Payé · Reçu':p.balance?'Partiel · Compléter':'Enregistrer un paiement'}</button></td></tr>`).join('')}</tbody></table></div>`;
  box.prepend(panel);
  const kinds={advance:'Avance',balance:'Rappel de reliquat',initial:'Demande et invitation au paiement',payment:'Confirmation de paiement',programme:'Programme',reminder:'Rappel'};
  const forms=[...box.querySelectorAll('[data-registration-id]')];
@@ -47,20 +47,29 @@ async function trainingBilling(box,d){
   for(const [key,label] of choices)session.add(new Option(label,key));
  }
  const tableRows=panel.querySelectorAll('tbody tr');
- const remove=panel.querySelector('[data-remove-tests]');
- const selection=()=>[...panel.querySelectorAll('[data-test-id]:checked')].map(x=>x.dataset.testId);
- panel.addEventListener('change',()=>remove.disabled=!selection().length);
+ const remove=panel.querySelector('[data-remove-registrations]');
+ const selection=()=>[...panel.querySelectorAll('[data-select-registration]:checked')].map(x=>x.dataset.selectRegistration);
+ function updateSelection(){
+  const count=selection().length;
+  remove.disabled=!count;
+  remove.textContent='Supprimer la sélection'+(count?' ('+count+')':'');
+ }
+ panel.onchange=e=>{
+  if(!e.target.matches('[data-select-registration]'))return;
+  if(selection().length>20){e.target.checked=false;toast('Sélectionnez au maximum 20 candidatures à la fois.')}
+  updateSelection();
+ };
  remove.onclick=async()=>{
   const ids=selection();
-  const names=people.filter(p=>ids.includes(p.id)).map(p=>p.name+' · '+p.title+' · '+trainingMoney(paid(p)));
+  const names=people.filter(p=>ids.includes(p.id)).map(p=>p.name+' · '+p.title+' · '+(p.dates||p.session||'')+' · Versé '+trainingMoney(paid(p)));
   const dialog=document.createElement('dialog');
   dialog.style.cssText='max-width:min(90vw,650px);margin:auto;padding:22px;border:0;border-radius:12px';
-  dialog.innerHTML=`<h2>Supprimer ${ids.length} inscription(s) de test ?</h2><p>Les versements et reçus associés seront retirés et les places libérées. Une copie privée sera conservée.</p><ul>${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><button class="btn outline">Annuler</button> <button class="btn" data-confirm>Confirmer la suppression</button><p role="alert"></p>`;
+  dialog.innerHTML=`<h2>Supprimer ${ids.length} candidature${ids.length>1?"s":""} ?</h2><p>Les versements et reçus associés seront retirés et les places libérées. Une copie privée sera conservée.</p><ul>${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><button class="btn outline">Annuler</button> <button class="btn" data-confirm>Confirmer la suppression</button><p role="alert"></p>`;
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();
   dialog.querySelector('button').onclick=()=>dialog.close();
   dialog.querySelector('[data-confirm]').onclick=async e=>{
    e.target.disabled=true;
-   try{await trainingCall('remove_tests',{ids});dialog.close();await refresh();await render();toast('Tests supprimés.')}
+   try{await trainingCall('remove_registrations',{ids});dialog.close();await refresh();await render();toast(ids.length===1?'Candidature supprimée.':ids.length+' candidatures supprimées.')}
    catch(err){dialog.querySelector('[role=alert]').textContent=err.message}
   };
   dialog.showModal();
@@ -70,7 +79,7 @@ async function trainingBilling(box,d){
    const status=full(p)?'full':p.balance?'part':'none';
    const match=(!cert.value||cert.value===p.cid)&&(!session.value||session.value===sessionKey(p))&&(!payment.value||payment.value===status);
    tableRows[i].hidden=!match;
-   if(!match){const check=tableRows[i].querySelector('[data-test-id]');if(check)check.checked=false}
+   if(!match){const check=tableRows[i].querySelector('[data-select-registration]');if(check)check.checked=false}
    return match;
   });
   const ids=new Set(rows.map(p=>p.id));
@@ -82,6 +91,7 @@ async function trainingBilling(box,d){
  ['Paiements intégraux',rows.filter(full).length],['Paiements partiels',rows.filter(p=>p.balance).length],['Sans versement',rows.filter(p=>!p.number).length]
  ].map(([label,n])=>`<article><strong>${n}</strong>${label}</article>`).join('')}</div>
 `;
+  updateSelection();
   download.disabled=!rows.length;
   download.onclick=()=>trainingDownload('export','','inscriptions.xlsx',undefined,[...ids]).catch(e=>toast(e.message));
  }

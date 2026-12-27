@@ -35,7 +35,7 @@ with server.db() as c:
         rid=str(uuid.uuid4())
         ids.append(rid)
         body=dict(course_id='certificate:gestion-personnel',course_title='Gestion du personnel',profession='Étudiant en droit',training_mode='En ligne' if i else 'Présentiel',civility='Madame')
-        c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(rid,'Test','example@example.org','0000','INSCRIPTION_FORMATION:certificate:gestion-personnel',json.dumps(body),1,'a_contacter'))
+        c.execute('INSERT INTO messages(id,name,email,phone,subject,body,created,status) VALUES(?,?,?,?,?,?,?,?)',(rid,'Candidat fictif','example@example.org','0000','INSCRIPTION_FORMATION:certificate:gestion-personnel',json.dumps(body),1,'a_contacter'))
     c.commit()
     payment=dict(id=ids[0],amount=35000,method='Wave',reference='ABC',date=(t.now()-timedelta(days=1)).date().isoformat())
     rejected('pay',**dict(payment,amount=40000))
@@ -107,4 +107,12 @@ with server.db() as c:
     before=len(call('list')['people'])
     assert call('remove_tests',ids=[rid])['removed']==1
     assert len(call('list')['people'])==before-1 and not t.ledger(t.read(c),rid)
+    rejected('remove_tests',ids=[ids[0]])
+    rejected('remove_registrations',ids=[ids[0],'unknown'])
+    rejected('remove_registrations',ids=[])
+    assert call('remove_registrations',ids=ids[:2])['removed']==2
+    remaining={p['id'] for p in call('list')['people']}
+    assert ids[2] in remaining and not remaining.intersection(ids[:2])
+    backup=json.loads(c.execute('SELECT data FROM training_trash ORDER BY rowid DESC LIMIT 1').fetchone()[0])
+    assert {m['id'] for m in backup['messages']}==set(ids[:2]) and backup['records']
     print('OK')

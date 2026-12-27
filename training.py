@@ -340,12 +340,12 @@ def handle(c,d,actor,fee,send):
     if action=='list':
         return dict(agenda=agenda_for(records),people=[dict(p,entries=ledger(records,p['id'])) for p in people.values()],plans=[{k:v for k,v in x.items() if k!='trainer'} for x in records.values() if x.get('slots')],
                     history=[x for x in records.values() if x.get('type')=='mail'])
-    if action=='remove_tests':
+    if action in ('remove_tests','remove_registrations'):
         ids=d.get('ids')
-        if not isinstance(ids,list) or not 1<=len(ids)<=20 or any(i not in people for i in ids):
+        if not isinstance(ids,list) or not 1<=len(ids)<=20 or any(not isinstance(i,str) or i not in people for i in ids) or len(set(ids))!=len(ids):
             raise ValueError('Actualisez les inscriptions.')
         ids=set(ids)
-        if any(not re.search(r'\btest\b',people[i]['name'],re.I) for i in ids):
+        if action=='remove_tests' and any(not re.search(r'\btest\b',people[i]['name'],re.I) for i in ids):
             raise ValueError('Opération réservée aux inscriptions de test.')
         messages=[m for m in publishing.inbox(c)['registrations'] if m['id'] in ids]
         if len(messages)!=len(ids):raise ValueError('Sélection modifiée.')
@@ -354,7 +354,7 @@ def handle(c,d,actor,fee,send):
         data=dict(actor=actor,removed=now().isoformat(),messages=messages,records=linked)
         if cloud_state.enabled():
             root='/rest/v1/contents?kind=eq.training_private'
-            remote.request('/rest/v1/contents','POST',dict(id=backup,kind='training_private',status='archived',title='Tests retirés',payload=data))
+            remote.request('/rest/v1/contents','POST',dict(id=backup,kind='training_private',status='archived',title='Candidatures retirées',payload=data))
             if remote.request(root+'&select=payload&id=eq.'+backup)!=[dict(payload=data)]:
                 raise ValueError('Sauvegarde non vérifiée.')
             if linked:remote.request(root+'&status=eq.draft&id=in.('+','.join(linked)+')','DELETE')
@@ -431,7 +431,12 @@ def handle(c,d,actor,fee,send):
         row=next((x for x in schedules(p['cid'],records) if x['session']==p['session']),None)
         if row:
             if not row['available']:raise ValueError('Session complète.')
-            if not p['balance']:batch[key('seat',p['cid'],p['session'],row['capacity']-row['available'])]=dict(rid=rid)
+            if not p['balance']:
+                # A removed registration may leave a gap between occupied seats.
+                seats=(key('seat',p['cid'],p['session'],i) for i in range(row['capacity']))
+                seat=next((k for k in seats if k not in records),None)
+                if seat is None:raise ValueError('Session complète.')
+                batch[seat]=dict(rid=rid)
         store(c,batch)
         return dict(ok=deliver(c,records,p,'advance' if p['balance'] else 'payment',send),balance=p['balance'])
     if not p.get('number'):raise ValueError('Validez le paiement au préalable.')
